@@ -308,6 +308,7 @@
       <span class="pill" id="style-pill">冷峻短句悬疑文风</span>
     </div>
     <div class="topbar-right">
+      <button class="btn" id="btn-api-config" type="button">⚡ 连接 Gemini 自动写作</button>
       <button class="btn btn-primary" id="btn-extract-cabin" type="button">📚 200万字文风提炼舱</button>
       <button class="btn" id="btn-style-gems" type="button">文风圣经 &amp; Gems</button>
       <button class="btn" id="btn-handoff-audit" type="button">换对话交接 / 4章审校</button>
@@ -519,10 +520,100 @@
     const openModal = (title, html, mount) => { $("modal-title").textContent = title; $("modal-body").innerHTML = html; $("modal").classList.remove("hidden"); if (mount) mount($("modal-body")); };
     const closeModal = () => $("modal").classList.add("hidden");
 
-    function openPromptModal({ title, desc, prompt, replace = false }) {
-      const rep = replace ? `<div style="border-top:1px solid var(--border-hairline);padding-top:10px;"><strong style="font-size:12.5px;">把 Gemini 改写结果粘回此处，一键原地替换选区：</strong><textarea id="m-rep" class="codebox" style="min-height:110px;font-family:var(--font-serif);font-size:14px;margin-top:6px;"></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px;"><button id="m-apply" class="btn btn-primary" type="button">✓ 原地替换选中段落</button></div></div>` : "";
-      openModal(title, `<p style="margin:0;font-size:12.5px;color:var(--ink-secondary);">${esc(desc)}</p><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">可直接发给 Gemini 的提示词</strong><button id="m-cp" class="btn btn-sm btn-primary" type="button">一键复制 Prompt</button></div><textarea readonly class="codebox">${esc(prompt)}</textarea>${rep}`, () => {
+    const apiCfg = {
+      writeModel: localStorage.getItem("sf_gemini_write_model") || "gemini-2.5-pro",
+      fastModel: localStorage.getItem("sf_gemini_fast_model") || "gemini-2.5-flash",
+      autoMode: localStorage.getItem("sf_gemini_auto_mode") !== "0"
+    };
+
+    function updateApiButtonBadge() {
+      const btn = $("btn-api-config");
+      if (!btn) return;
+      if (cabin.apiKey && apiCfg.autoMode) {
+        btn.className = "btn btn-jade";
+        btn.textContent = `⚡ 已连 Gemini (${apiCfg.writeModel.replace("gemini-", "")})`;
+      } else {
+        btn.className = "btn";
+        btn.textContent = "⚡ 连接 Gemini 自动写作";
+      }
+    }
+
+    function openApiConfigModal() {
+      openModal("⚡ 配置 Gemini API 一键全自动写作与提炼", `
+        <div class="card">
+          <strong style="font-size:13px;">为什么配置一次 API Key 就能全自动？</strong>
+          <div class="kv">填入你的 Gemini API Key 后，点「组装写作」「生成3分支」「划词扩写/去AI味」「提取状态变更」「精准修稿」「4章主编审校」全部自动调用 Gemini 并直接写回界面，再也不用手动复制粘贴！</div>
+          <div class="kv">· 免费申请地址：<a href="https://aistudio.google.com/apikey" target="_blank" style="color:var(--accent);font-weight:600;">aistudio.google.com/apikey</a>（免费层不绑卡；Google AI Pro 个人主账号还可每月领取 $10 API 额度）。</div>
+          <div class="kv">· 安全说明：Key 仅保存在你当前 Edge 浏览器的 <code>localStorage</code> 中，直连 Google 官方接口，不经任何第三方服务器。</div>
+        </div>
+        <div class="card" style="display:flex;flex-direction:column;gap:8px;">
+          <label style="font-size:12px;font-weight:600;">Gemini API Key（AIza...）</label>
+          <input class="input" id="cfg-key" type="password" value="${esc(cabin.apiKey)}" placeholder="粘贴你的 Gemini API Key，留空则切回纯手动复制模式" />
+          <div style="display:flex;gap:8px;">
+            <div style="flex:1;">
+              <label style="font-size:12px;font-weight:600;">正文写作 / 审校主力模型</label>
+              <select class="input" id="cfg-wmodel" style="margin-top:4px;">
+                <option value="gemini-2.5-pro" ${apiCfg.writeModel === "gemini-2.5-pro" ? "selected" : ""}>gemini-2.5-pro（文笔质感最强）</option>
+                <option value="gemini-2.5-flash" ${apiCfg.writeModel === "gemini-2.5-flash" ? "selected" : ""}>gemini-2.5-flash（免费层友好/极速）</option>
+              </select>
+            </div>
+            <div style="flex:1;">
+              <label style="font-size:12px;font-weight:600;">状态提取 / 分批提炼快模型</label>
+              <select class="input" id="cfg-fmodel" style="margin-top:4px;">
+                <option value="gemini-2.5-flash" ${apiCfg.fastModel === "gemini-2.5-flash" ? "selected" : ""}>gemini-2.5-flash（省额度/速度快）</option>
+                <option value="gemini-2.5-pro" ${apiCfg.fastModel === "gemini-2.5-pro" ? "selected" : ""}>gemini-2.5-pro</option>
+              </select>
+            </div>
+          </div>
+          <label style="display:flex;align-items:center;gap:6px;font-size:12.5px;margin-top:2px;">
+            <input id="cfg-auto" type="checkbox" ${apiCfg.autoMode ? "checked" : ""} /> 开启一键全自动（点击写作/分支/划词/修稿按钮直接自动呼叫 Gemini）
+          </label>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:4px;">
+            <button class="btn btn-sm" id="cfg-test" type="button">测试连通性</button>
+            <button class="btn btn-sm btn-primary" id="cfg-save" type="button">保存配置</button>
+          </div>
+          <div id="cfg-msg" class="kv" style="font-weight:600;"></div>
+        </div>
+      `, () => {
+        const persistCfg = () => {
+          cabin.apiKey = $("cfg-key").value.trim();
+          apiCfg.writeModel = $("cfg-wmodel").value;
+          apiCfg.fastModel = $("cfg-fmodel").value;
+          apiCfg.autoMode = $("cfg-auto").checked;
+          try {
+            localStorage.setItem("sf_gemini_api_key", cabin.apiKey);
+            localStorage.setItem("sf_gemini_write_model", apiCfg.writeModel);
+            localStorage.setItem("sf_gemini_fast_model", apiCfg.fastModel);
+            localStorage.setItem("sf_gemini_auto_mode", apiCfg.autoMode ? "1" : "0");
+          } catch {}
+          updateApiButtonBadge();
+        };
+        $("cfg-save").onclick = () => { persistCfg(); closeModal(); toast(cabin.apiKey ? "✅ 已开启 Gemini 一键全自动写作！" : "已切换为手动复制 Prompt 模式"); };
+        $("cfg-test").onclick = async () => {
+          persistCfg();
+          if (!cabin.apiKey) return ($("cfg-msg").textContent = "⚠️ 请先填入 API Key");
+          $("cfg-msg").textContent = "⏳ 正在测试连接 Google 官方 Gemini API…";
+          try {
+            const reply = await callGemini(cabin.apiKey, apiCfg.fastModel, "请只回复四个字：连通成功");
+            $("cfg-msg").style.color = "var(--jade)";
+            $("cfg-msg").textContent = `✅ 连通成功！模型回复：${reply.slice(0, 30)}`;
+          } catch (err) {
+            $("cfg-msg").style.color = "var(--danger)";
+            $("cfg-msg").textContent = `❌ 连接失败：${err.message}`;
+          }
+        };
+      });
+    }
+
+    function openPromptModal({ title, desc, prompt, replace = false, prefillReply = "", onAutoRun = null }) {
+      const rep = replace ? `<div style="border-top:1px solid var(--border-hairline);padding-top:10px;"><strong style="font-size:12.5px;">${prefillReply ? "✨ Gemini 已自动改写完成，确认无误点击一键原地替换：" : "把 Gemini 改写结果粘回此处，一键原地替换选区："}</strong><textarea id="m-rep" class="codebox" style="min-height:130px;font-family:var(--font-serif);font-size:14px;margin-top:6px;">${esc(prefillReply)}</textarea><div style="display:flex;justify-content:flex-end;margin-top:6px;"><button id="m-apply" class="btn btn-primary" type="button">✓ 原地替换选中段落</button></div></div>` : "";
+      const autoBtn = onAutoRun ? `<button id="m-auto" class="btn btn-sm btn-jade" type="button">⚡ 让 Gemini 自动执行</button>` : "";
+      openModal(title, `<p style="margin:0;font-size:12.5px;color:var(--ink-secondary);">${esc(desc)}</p><div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;"><strong style="font-size:12.5px;">提示词（支持复制发给网页版或点右侧自动执行）</strong><div style="display:flex;gap:6px;">${autoBtn}<button id="m-cp" class="btn btn-sm btn-primary" type="button">一键复制 Prompt</button></div></div><textarea readonly class="codebox" style="min-height:${prefillReply ? "110px" : "220px"};">${esc(prompt)}</textarea>${rep}`, () => {
         $("m-cp").onclick = () => copy(prompt, "✅ Prompt 已复制");
+        if (onAutoRun && $("m-auto")) $("m-auto").onclick = () => {
+          if (!cabin.apiKey) { openApiConfigModal(); return; }
+          onAutoRun();
+        };
         if (replace) $("m-apply").onclick = () => {
           const v = $("m-rep").value.trim(); if (!v || !ui.sel) return toast("请先粘贴改写内容");
           const ed = $("editor"); ed.value = ed.value.slice(0, ui.sel.s) + v + ed.value.slice(ui.sel.e);
@@ -530,6 +621,26 @@
           save(); updateStats(); renderRight(); closeModal(); toast("✅ 已原地替换选中段落");
         };
       });
+    }
+
+    async function runAutoOrPrompt({ title, desc, prompt, modelType = "write", replace = false, onAutoResult }) {
+      const execAuto = async () => {
+        const model = modelType === "fast" ? apiCfg.fastModel : apiCfg.writeModel;
+        openModal(`⏳ 正在呼叫 ${model} 自动执行…`, `<div class="card"><div class="kv"><strong>当前任务：</strong>${esc(title)}</div><div class="kv" style="margin-top:6px;">正在直连 Google 官方 Gemini API 生成，请稍候 5~20 秒…</div></div>`);
+        try {
+          const sys = modelType === "write" ? `${db.stylePack.gemInst}\n\n${db.stylePack.bible}` : "";
+          const reply = await callGemini(cabin.apiKey, model, prompt, sys, modelType === "write" ? 0.72 : 0.3);
+          closeModal();
+          onAutoResult(reply);
+        } catch (err) {
+          openPromptModal({ title: `${title}（自动调用失败，可复制手动发给 Gemini）`, desc: `❌ API 报错：${err.message}`, prompt, replace, onAutoRun: execAuto });
+        }
+      };
+      if (cabin.apiKey && apiCfg.autoMode) {
+        await execAuto();
+      } else {
+        openPromptModal({ title, desc, prompt, replace, onAutoRun: execAuto });
+      }
     }
 
     function recalled(text) {
@@ -618,10 +729,14 @@
       return { obs, anti, exs };
     }
 
-    async function callGemini(key, model, prompt) {
+    async function callGemini(key, model, prompt, systemInstruction = "", temperature = 0.35) {
+      const payload = { contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature } };
+      if (systemInstruction && systemInstruction.trim()) {
+        payload.systemInstruction = { parts: [{ text: systemInstruction.trim() }] };
+      }
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.35 } })
+        body: JSON.stringify(payload)
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
@@ -699,15 +814,16 @@
         $("c-auto").onclick = async () => {
           const k = $("c-key").value.trim(); if (!k) return toast("请先填入 Gemini API Key");
           cabin.apiKey = k; try { localStorage.setItem("sf_gemini_api_key", k); } catch {}
+          updateApiButtonBadge();
           cabin.running = true;
           try {
             for (let i = 0; i < cabin.batches.length; i++) {
-              cabin.progress = `⏳ 正在调 Gemini 2.5 Flash 提炼第 ${i + 1}/${cabin.batches.length} 批…`; openCabin();
-              cabin.replies[i] = await callGemini(k, "gemini-2.5-flash", cabin.batches[i].prompt);
+              cabin.progress = `⏳ 正在调 ${apiCfg.fastModel} 提炼第 ${i + 1}/${cabin.batches.length} 批…`; openCabin();
+              cabin.replies[i] = await callGemini(k, apiCfg.fastModel, cabin.batches[i].prompt, "", 0.3);
             }
             buildReduce();
-            cabin.progress = "⏳ 正在调 Gemini 2.5 Pro 合成六维《文风圣经》…"; openCabin();
-            cabin.redReply = await callGemini(k, "gemini-2.5-pro", cabin.redPrompt);
+            cabin.progress = `⏳ 正在调 ${apiCfg.writeModel} 合成六维《文风圣经》…`; openCabin();
+            cabin.redReply = await callGemini(k, apiCfg.writeModel, cabin.redPrompt, "", 0.35);
             cabin.running = false; cabin.progress = "✅ 全自动提炼完成！";
             apply();
           } catch (err) {
@@ -870,7 +986,7 @@
       }
       const r = ui.check;
       host.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:10px;"><select class="input" id="ck-p" style="width:110px;"><option value="fanqie">番茄合规</option><option value="qidian">起点合规</option><option value="jjwxc">晋江合规</option></select><button class="btn btn-sm btn-primary" id="btn-ck" style="flex:1;justify-content:center;" type="button">运行交稿前全项体检</button></div>
-        ${r ? `<div class="card"><div class="card-head"><span>文风还原综合分</span><strong style="font-family:var(--font-serif);font-size:26px;color:${r.overall >= 80 && !r.leaks.length && !r.issues.length ? "var(--jade)" : "var(--danger)"};">${r.overall}<small style="font-size:12px;font-weight:400;">/100</small></strong></div><div class="kv">节奏 ${r.rScore}/50 · 防串戏 ${r.bScore}/25 · 去AI味 ${r.aScore}/25</div><div class="spark">${r.curve.map(v => `<div class="spark-bar ${v < 15 ? "dry" : ""}" style="height:${Math.max(15, v)}%;" title="张力 ${v}"></div>`).join("")}</div><button class="btn btn-sm btn-primary" id="btn-rev" style="width:100%;justify-content:center;margin-top:8px;" type="button">生成精准修稿 Prompt</button></div>
+        ${r ? `<div class="card"><div class="card-head"><span>文风还原综合分</span><strong style="font-family:var(--font-serif);font-size:26px;color:${r.overall >= 80 && !r.leaks.length && !r.issues.length ? "var(--jade)" : "var(--danger)"};">${r.overall}<small style="font-size:12px;font-weight:400;">/100</small></strong></div><div class="kv">节奏 ${r.rScore}/50 · 防串戏 ${r.bScore}/25 · 去AI味 ${r.aScore}/25</div><div class="spark">${r.curve.map(v => `<div class="spark-bar ${v < 15 ? "dry" : ""}" style="height:${Math.max(15, v)}%;" title="张力 ${v}"></div>`).join("")}</div><button class="btn btn-sm btn-primary" id="btn-rev" style="width:100%;justify-content:center;margin-top:8px;" type="button">⚡ 一键精准修稿 / Prompt</button></div>
         ${r.issues.length ? r.issues.map(i => `<div class="issue-card ${i.sev === "warn" ? "warn" : ""}"><strong>[${i.cat}] ${esc(i.title)}</strong><div style="color:var(--ink-secondary);margin-top:2px;">${esc(i.tip)}</div></div>`).join("") : `<div class="card" style="color:var(--jade);">✅ 一致性穿帮扫描通过（无伤势冲突/诈尸/道具耗尽/地理闪现）</div>`}
         ${r.leaks.map(l => `<div class="issue-card"><strong>[原著串戏] 命中禁词「${esc(l)}」</strong></div>`).join("")}
         ${r.cliches.map(c => `<div class="issue-card warn"><strong>[AI套话] ${esc(c.name)} (${c.count}次)</strong></div>`).join("")}
@@ -878,8 +994,32 @@
       $("btn-ck").onclick = doCheck;
       if ($("btn-rev")) $("btn-rev").onclick = () => {
         const items = [...r.issues.map(i => `- [${i.cat}] ${i.title} → ${i.tip}`), ...r.leaks.map(l => `- [防串戏] 清除「${l}」`), ...r.cliches.map(c => `- [去AI味] 改写「${c.name}」`)].join("\n") || "- 无硬伤，仅做语流打磨";
-        openPromptModal({ title: "精准修稿 Prompt", desc: "复制回喂 Gemini 执行外科手术式精修：", prompt: `# 精准修稿（当前 ${r.overall}/100）\n\n## 问题清单\n${items}\n\n## 原文\n${$("editor").value}` });
+        runAutoOrPrompt({
+          title: "⚡ 精准外科手术修稿",
+          desc: "自动消除体检标出的穿帮/串戏/AI套话并保留原剧情，修稿前自动存快照：",
+          prompt: `# 精准修稿（当前 ${r.overall}/100）\n请仅修复下方问题清单并打磨语流，保留所有剧情事实与人物立场，直接输出修改后的完整正文，不要输出任何开场白或解释：\n\n## 问题清单\n${items}\n\n## 原文\n${$("editor").value}`,
+          modelType: "write",
+          onAutoResult: reply => {
+            const clean = reply.trim();
+            if (!clean) return toast("⚠️ Gemini 返回为空");
+            applyEditorText(clean, "自动修稿前备份");
+            doCheck();
+            toast(`✅ 已自动修稿并重测：${ui.check.overall}/100（原稿已存快照）`);
+          }
+        });
       };
+    }
+
+    function applyEditorText(newText, snapNote = "自动覆盖前备份") {
+      const ch = db.chapters[ui.ch];
+      const cur = $("editor").value;
+      if (cur.trim()) {
+        ch.snapshots = ch.snapshots || [];
+        ch.snapshots.push({ id: `snap_${String(ch.snapshots.length + 1).padStart(3, "0")}`, time: new Date().toLocaleTimeString(), note: snapNote, words: cjk(cur), text: cur });
+      }
+      $("editor").value = newText;
+      ch.text = newText;
+      save(); updateStats(); renderCast(); renderLeft();
     }
 
     function doCheck() { ui.rtab = "check"; ui.check = runCheck($("editor").value); renderRight(); toast(`✅ 体检完成：${ui.check.overall}/100`); }
@@ -891,6 +1031,7 @@
     $("btn-theme").onclick = () => { const d = document.documentElement.getAttribute("data-theme") === "dark"; document.documentElement.setAttribute("data-theme", d ? "light" : "dark"); $("btn-theme").textContent = d ? "夜色" : "宣纸"; };
     $("btn-modal-close").onclick = closeModal;
     $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+    $("btn-api-config").onclick = openApiConfigModal;
     $("btn-extract-cabin").onclick = openCabin;
     $("ch-title").oninput = e => { db.chapters[ui.ch].title = e.target.value; save(); renderLeft(); };
     const ed = $("editor");
@@ -910,41 +1051,194 @@
 
     const runSc = type => {
       if (!ui.sel) return; const emo = $("pop-emo").selectedOptions[0].text;
-      const ps = { expand: `# 划词扩写（500字高画面感）\n扩写下方片段，补足动作往来、环境反馈与旁观者反应，手机短段排版：\n\n${ui.sel.txt}`, deai: `# 划词去 AI 味润色\n剔除「嘴角微微上扬」「闪过一丝不易察觉」「命运的齿轮开始转动」「空气仿佛凝固」「深吸一口气」：\n\n${ui.sel.txt}`, amp: `# 划词情绪放大（${emo}）\n保留剧情不变，将张力拉满至【${emo}】：\n\n${ui.sel.txt}` };
-      openPromptModal({ title: type === "expand" ? "✨ 划词扩写" : type === "deai" ? "🧹 划词去 AI 味" : `🔥 情绪放大（${emo}）`, desc: "发给 Gemini 后粘回下方原地替换：", prompt: ps[type], replace: true });
+      const ps = {
+        expand: `# 划词扩写（约500字高画面感）\n扩写下方片段，补足动作往来、环境反馈与旁观者反应，手机短段排版；只输出扩写后的正文，不要解释：\n\n${ui.sel.txt}`,
+        deai: `# 划词去 AI 味润色\n剔除「嘴角微微上扬」「闪过一丝不易察觉」「命运的齿轮开始转动」「空气仿佛凝固」「深吸一口气」等 AI 套话，替换为口语化、有动作实感的网文表达；只输出改写正文：\n\n${ui.sel.txt}`,
+        amp: `# 划词情绪放大（${emo}）\n保留剧情事实不变，将张力与爽感拉满至【${emo}】；只输出改写正文：\n\n${ui.sel.txt}`
+      };
+      const title = type === "expand" ? "✨ 划词扩写" : type === "deai" ? "🧹 划词去 AI 味" : `🔥 情绪放大（${emo}）`;
+      runAutoOrPrompt({
+        title,
+        desc: "Gemini 自动改写后可直接预览并一键原地替换：",
+        prompt: ps[type],
+        modelType: "write",
+        replace: true,
+        onAutoResult: reply => {
+          openPromptModal({ title: `${title}（已完成）`, desc: "检查下方 Gemini 改写结果，点「✓ 原地替换选中段落」即可写回编辑器：", prompt: ps[type], replace: true, prefillReply: reply.trim() });
+        }
+      });
     };
     $("pop-expand").onclick = () => runSc("expand");
     $("pop-deai").onclick = () => runSc("deai");
     $("pop-amp").onclick = () => runSc("amp");
     $("pop-var").onclick = () => {
       if (!ui.sel) return;
-      openModal("🔀 段落 3 版对比挑 1 版", `<textarea id="v1" class="codebox" style="min-height:80px;font-family:var(--font-serif);">${esc(ui.sel.txt)}</textarea><textarea id="v2" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="粘贴 V2…"></textarea><textarea id="v3" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="粘贴 V3…"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-sm" id="p1">用 V1</button><button class="btn btn-sm btn-primary" id="p2">用 V2</button><button class="btn btn-sm btn-primary" id="p3">用 V3</button></div>`, () => {
+      const orig = ui.sel.txt;
+      openModal("🔀 段落 3 版对比挑 1 版", `<div style="display:flex;justify-content:space-between;align-items:center;"><span class="kv">V1 为原文，点击右侧按钮可让 Gemini 一键生成 V2（凌厉压缩版）和 V3（情绪拉满版）：</span><button class="btn btn-sm btn-jade" id="v-gen" type="button">⚡ AI 生成 V2 / V3</button></div><textarea id="v1" class="codebox" style="min-height:80px;font-family:var(--font-serif);">${esc(orig)}</textarea><textarea id="v2" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="点击上方「AI 生成 V2 / V3」或手动粘贴 V2…"></textarea><textarea id="v3" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="点击上方「AI 生成 V2 / V3」或手动粘贴 V3…"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-sm" id="p1">用 V1</button><button class="btn btn-sm btn-primary" id="p2">用 V2</button><button class="btn btn-sm btn-primary" id="p3">用 V3</button></div>`, () => {
         const use = id => { const v = $(id).value.trim(); if (v && ui.sel) { ed.value = ed.value.slice(0, ui.sel.s) + v + ed.value.slice(ui.sel.e); db.chapters[ui.ch].text = ed.value; save(); updateStats(); closeModal(); toast("✅ 已采用选中版本"); } };
         $("p1").onclick = () => use("v1"); $("p2").onclick = () => use("v2"); $("p3").onclick = () => use("v3");
+        $("v-gen").onclick = async () => {
+          if (!cabin.apiKey) return openApiConfigModal();
+          $("v-gen").disabled = true; $("v-gen").textContent = "⏳ 生成中…";
+          try {
+            const raw = await callGemini(cabin.apiKey, apiCfg.writeModel, `请把下方小说段落改写为两个差异化版本，只输出 JSON：{"v2":"短句凌厉、留白克制版","v3":"冲突张力拉满、情绪爆棚版"}\n\n原文：\n${orig}`, `${db.stylePack.gemInst}\n\n${db.stylePack.bible}`, 0.78);
+            const parsed = extractJson(raw);
+            if (parsed?.v2) $("v2").value = parsed.v2;
+            if (parsed?.v3) $("v3").value = parsed.v3;
+            toast("✅ 已生成 V2 / V3 供对比挑选");
+          } catch (err) { toast(`❌ 生成失败：${err.message}`); }
+          $("v-gen").disabled = false; $("v-gen").textContent = "⚡ AI 生成 V2 / V3";
+        };
       });
     };
 
     $("btn-toggle-branches").onclick = () => { $("branch-drawer").classList.toggle("hidden"); renderBranches(); };
     $("btn-close-branches").onclick = () => { $("branch-drawer").classList.add("hidden"); renderBranches(); };
     $("btn-lock-branch").onclick = () => { const bs = db.chapters[ui.ch].branchSet; if (!bs) return; bs.selected = ui.pickOpt || "A"; bs.custom = $("branch-custom").value.trim(); save(); $("branch-drawer").classList.add("hidden"); renderBranches(); renderLeft(); toast(`✅ 已锁定第 ${ui.ch} 章分支 ${bs.selected}`); };
-    $("btn-gen-branch").onclick = () => openPromptModal({ title: `第 ${ui.ch} 章 · 写前 3 分支推演`, desc: "发给 Gemini 推演 A/B/C 三条走向：", prompt: `# 为《${db.title}》第 ${ui.ch} 章推演 3 条差异化分支（A激进 / B暗查 / C突发危机）\n结合以下人物立场与认知盲区：\n${db.wiki.characters.map(c => `- ${c.name}（立场：${c.stance}；盲区：${c.blindspots.join("、")}）`).join("\n")}` });
+    $("btn-gen-branch").onclick = () => {
+      const prevCh = db.chapters[ui.ch - 1]?.text?.slice(-600) || ed.value.slice(-600) || "（开篇章节）";
+      const prompt = `# 为《${db.title}》第 ${ui.ch} 章推演 3 条差异化剧情分支（A激进突围 / B暗线设局 / C突发危机）\n\n## 全员立场、伤势与认知盲区\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}]（立场：${c.stance}；盲区：${c.blindspots.join("、")}）`).join("\n")}\n\n## 前文衔接\n${prevCh}\n\n请只输出一个标准 JSON 代码块，字段如下：\n\`\`\`json\n{"branches":[{"id":"A","title":"分支标题","conflict":"核心冲突","stance":"各方立场对撞","beats":["节拍1","节拍2","节拍3"],"cost":"主角代价","ripple":"后续长线影响"},{"id":"B","title":"...","conflict":"...","stance":"...","beats":["..."],"cost":"...","ripple":"..."},{"id":"C","title":"...","conflict":"...","stance":"...","beats":["..."],"cost":"...","ripple":"..."}]}\n\`\`\``;
+      runAutoOrPrompt({
+        title: `第 ${ui.ch} 章 · 写前 3 分支推演`,
+        desc: "自动推演 A/B/C 三条走向并生成可视化并排分支卡供你拍板：",
+        prompt,
+        modelType: "write",
+        onAutoResult: reply => {
+          const parsed = extractJson(reply);
+          if (parsed?.branches?.length) {
+            db.chapters[ui.ch].branchSet = {
+              selected: "",
+              custom: "",
+              branches: parsed.branches.slice(0, 3).map((b, idx) => ({
+                id: b.id || ["A", "B", "C"][idx],
+                title: b.title || `分支 ${idx + 1}`,
+                conflict: b.conflict || "",
+                stance: b.stance || "",
+                beats: Array.isArray(b.beats) ? b.beats : [],
+                cost: b.cost || "",
+                ripple: b.ripple || ""
+              }))
+            };
+            ui.pickOpt = "A";
+            save();
+            $("branch-drawer").classList.remove("hidden");
+            renderBranches(); renderLeft();
+            toast(`✅ 已自动生成第 ${ui.ch} 章 3 条分支，请拍板！`);
+          } else {
+            openModal(`第 ${ui.ch} 章 · 3 分支推演结果`, `<div class="card">未能自动解析为卡片 JSON，以下为 Gemini 原始推演：</div><textarea readonly class="codebox" style="min-height:280px;">${esc(reply)}</textarea>`);
+          }
+        }
+      });
+    };
 
     ["v", "d", "a"].forEach(k => $(`sl-${k}`).oninput = e => { $(`vl-${k}`).textContent = e.target.value; });
     $("btn-scene-close").onclick = () => { ui.scene = null; $("scene-bar").classList.add("hidden"); renderLeft(); };
     $("btn-scene-expand").onclick = () => {
       if (!ui.scene) return; const s = ui.scene, r = recalled(`${s.title} ${s.loc} ${s.chars.join(" ")}`);
-      openPromptModal({ title: `分场景扩写 · ${s.id} ${s.title}`, desc: "已自动按需召回本场涉及的 Wiki 立场与伤势约束：", prompt: `# 分场景扩写：第 ${ui.ch} 章 [${s.id}] ${s.title}（约 ${s.words} 字）\n地点：${s.loc} | 冲突：${s.conflict} | 揭露：${s.reveal}\n参数：画面感 ${$("sl-v").value}/5 | 对话 ${$("sl-d").value}/5 | 动作 ${$("sl-a").value}/5\n\n## 按需召回角色立场与伤势\n${r.chars.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 盲区:${c.blindspots.join(";")}`).join("\n")}` });
+      const prompt = `# 分场景扩写：第 ${ui.ch} 章 [${s.id}] ${s.title}（约 ${s.words} 字）\n地点：${s.loc} | 冲突：${s.conflict} | 揭露：${s.reveal}\n风格参数：画面感 ${$("sl-v").value}/5 | 对话比例 ${$("sl-d").value}/5 | 动作描写密度 ${$("sl-a").value}/5\n\n## 按需召回角色立场与伤势约束\n${r.chars.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 腔调:${c.speech} | 严禁说漏盲区:${c.blindspots.join(";")}`).join("\n")}\n\n## 已有前文末尾衔接\n${ed.value.slice(-400) || "（本场为本章开篇）"}\n\n请直接输出本场景扩写正文（手机短段排版，不要解释、不要小标题）：`;
+      runAutoOrPrompt({
+        title: `分场景扩写 · ${s.id} ${s.title}`,
+        desc: "已按需召回本场涉及的 Wiki 立场与伤势约束，生成后自动追加到正文末尾：",
+        prompt,
+        modelType: "write",
+        onAutoResult: reply => {
+          const clean = reply.trim();
+          if (!clean) return;
+          const next = ed.value.trim() ? `${ed.value.trim()}\n\n${clean}` : clean;
+          applyEditorText(next, `扩写${s.id}前备份`);
+          toast(`✅ 已自动扩写 ${s.id} 并追加到编辑器`);
+        }
+      });
     };
 
     $("btn-compose").onclick = () => {
-      const r = recalled(ed.value), cast = (r.chars.length ? r.chars : db.wiki.characters).map(c => `- ${c.name}（立场：${c.stance}；腔调：${c.speech}；严禁说漏盲区：${c.blindspots.join("；")}）`).join("\n");
+      const bs = db.chapters[ui.ch].branchSet;
+      const picked = bs?.selected ? bs.branches.find(x => x.id === bs.selected) : null;
+      const branchSec = picked ? `\n## 本章已锁定剧情分支（分支 ${picked.id}：${picked.title}）\n- 核心冲突：${picked.conflict}\n- 立场碰撞：${picked.stance}\n- 必须依次完成节拍：${picked.beats.join(" → ")}\n- 代价与后续影响：${picked.cost} / ${picked.ripple}${bs.custom ? `\n- 作者额外指令：${bs.custom}` : ""}\n` : "";
+      const prevTail = db.chapters[ui.ch - 1]?.text?.slice(-500) || "";
+      const r = recalled(`${ed.value} ${branchSec}`), cast = (r.chars.length ? r.chars : db.wiki.characters).map(c => `- ${c.name}[${c.status}${c.injuries?.length ? ` · 伤势:${c.injuries.join("/")}` : ""}]（立场：${c.stance}；腔调：${c.speech}；严禁说漏盲区：${c.blindspots.join("；")}）`).join("\n");
       const ex = db.stylePack.exemplars[0] || { plain: "", styled: "" };
-      openPromptModal({ title: `第 ${ui.ch} 章写作 Prompt`, desc: "含人物立场防火墙 + 逆向对照范文 + 量化锚点：", prompt: `# 第 ${ui.ch} 章：《${db.title}》\n## 文风锚点（${db.stylePack.styleName}）\n句均 ${db.stylePack.metrics.avgSent} 字 | 段均 ${db.stylePack.metrics.avgPara} 字 | 防串戏禁词：${db.stylePack.blocked.join("、")}\n\n## 出场人物立场与信息差\n${cast}\n\n## 逆向对照范文（仅学改写增量）\n[白开水] ${ex.plain}\n[目标文风] ${ex.styled}\n\n## 当前细纲/草稿\n${ed.value || "（按已锁定分支展开）"}` });
+      const prompt = `# 第 ${ui.ch} 章写作：《${db.title}》（${db.chapters[ui.ch].title}）\n## 文风硬指标（${db.stylePack.styleName}）\n句均 ${db.stylePack.metrics.avgSent} 字 | 段均 ${db.stylePack.metrics.avgPara} 字（手机短段） | 防串戏禁词：${db.stylePack.blocked.join("、")}\n\n## 出场人物立场与信息差防火墙\n${cast}\n${branchSec}${prevTail ? `\n## 上一章末尾无缝衔接\n${prevTail}\n` : ""}\n## 逆向对照范文（仅学习从白开水到目标文风的改写增量，严禁照抄剧情）\n[白开水] ${ex.plain}\n[目标文风] ${ex.styled}\n\n## 当前细纲/草稿\n${ed.value.trim() || "（请直接按已锁定分支展开完整章节，约 2200~3000 字，章尾留强悬念钩子）"}\n\n请直接输出完整章节正文，不要输出任何前言、章节说明或总结：`;
+      runAutoOrPrompt({
+        title: `第 ${ui.ch} 章 · AI 全自动执笔`,
+        desc: "含人物立场防火墙 + 已锁定分支 + 逆向对照范文 + 量化锚点：",
+        prompt,
+        modelType: "write",
+        onAutoResult: reply => {
+          const clean = reply.trim();
+          if (!clean) return toast("⚠️ Gemini 返回为空");
+          applyEditorText(clean, "AI自动执笔前备份");
+          doCheck();
+          toast(`✅ 第 ${ui.ch} 章已自动写完并体检（${ui.check.overall}/100）`);
+        }
+      });
     };
-    $("btn-golden").onclick = () => openPromptModal({ title: "黄金三章开篇引导", desc: "前300字切冲突 + 立人设 + 亮卖点：", prompt: `# 黄金三章引导（《${db.title}》）\n- 金手指：${db.outline.goldenFinger}\n- 爽点循环：${db.outline.dopamineLoop}\n- 要求：手机短段排版，章尾留强钩子！` });
-    $("btn-hooks").onclick = () => openPromptModal({ title: "章末 3 版断章钩子", desc: "A危机爆发 / B信息反转 / C爽点蓄满：", prompt: `# 为下方结尾生成 3 版高留存断章钩子\n\n${ed.value.slice(-800)}` });
-    $("btn-snap").onclick = () => { const s = db.chapters[ui.ch].snapshots; s.push({ id: `snap_00${s.length + 1}`, time: new Date().toLocaleTimeString(), note: "手动快照", words: cjk(ed.value), text: ed.value }); save(); toast("✅ 已保存章节快照"); };
-    $("btn-diff").onclick = () => { db.chapters[ui.ch].text = ed.value; save(); openPromptModal({ title: `第 ${ui.ch} 章动态状态变更提取`, desc: "发给 Gemini 抽取伤势/境界/道具消耗/关系变更：", prompt: `# 第 ${ui.ch} 章动态状态变更提取\n以 JSON 输出本章发生的角色伤势、境界、道具损耗、位置移动与新事实：\n\n${ed.value}` }); };
+
+    $("btn-golden").onclick = () => {
+      const prompt = `# 黄金三章开篇执笔（《${db.title}》第 ${ui.ch} 章）\n- 金手指：${db.outline.goldenFinger}\n- 爽点循环：${db.outline.dopamineLoop}\n- 主线目标：${db.outline.mainGoal}\n- 铁律：前 300 字必须切入强冲突，迅速立住主角人设并亮出核心卖点，手机短段排版，章尾留强断章钩子！\n请直接输出本章完整正文，不要输出额外说明：`;
+      runAutoOrPrompt({
+        title: "⚡ 黄金三章开篇生成",
+        desc: "前300字切冲突 + 立人设 + 亮卖点：",
+        prompt,
+        modelType: "write",
+        onAutoResult: reply => {
+          const clean = reply.trim();
+          if (!clean) return;
+          applyEditorText(clean, "黄金三章生成前备份");
+          doCheck();
+          toast(`✅ 黄金三章已自动写入（体检 ${ui.check.overall}/100）`);
+        }
+      });
+    };
+
+    $("btn-hooks").onclick = () => {
+      const prompt = `# 为下方章节结尾生成 3 版高留存断章钩子\n分别给出：\n【A 危机爆发版】\n【B 信息反转版】\n【C 爽点蓄满版】\n每版约 120~180 字，可直接无缝接在文末：\n\n${ed.value.slice(-900)}`;
+      runAutoOrPrompt({
+        title: "章末 3 版断章钩子",
+        desc: "A危机爆发 / B信息反转 / C爽点蓄满：",
+        prompt,
+        modelType: "write",
+        onAutoResult: reply => {
+          openModal("✨ 章末 3 版断章钩子（Gemini 已生成）", `<div class="kv">你可以直接复制满意的钩子，或点下方按钮一键追加到正文末尾再微调：</div><textarea id="hk-out" class="codebox" style="min-height:260px;font-family:var(--font-serif);font-size:14px;">${esc(reply.trim())}</textarea><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-sm" id="hk-cp" type="button">复制全部</button><button class="btn btn-sm btn-primary" id="hk-app" type="button">+ 追加到正文末尾</button></div>`, () => {
+            $("hk-cp").onclick = () => copy($("hk-out").value, "✅ 断章钩子已复制");
+            $("hk-app").onclick = () => { applyEditorText(`${ed.value.trim()}\n\n${$("hk-out").value.trim()}`, "追加断章钩子前备份"); closeModal(); toast("✅ 已追加到文末"); };
+          });
+        }
+      });
+    };
+
+    $("btn-snap").onclick = () => { const s = db.chapters[ui.ch].snapshots; s.push({ id: `snap_${String(s.length + 1).padStart(3, "0")}`, time: new Date().toLocaleTimeString(), note: "手动快照", words: cjk(ed.value), text: ed.value }); save(); toast("✅ 已保存章节快照"); };
+
+    $("btn-diff").onclick = () => {
+      db.chapters[ui.ch].text = ed.value; save();
+      const prompt = `# 第 ${ui.ch} 章动态状态变更提取\n对照现有角色列表（${db.wiki.characters.map(c => c.name).join("、")}），提取本章发生的角色伤势、境界、道具消耗、位置移动、新仇恨/新立场变化。\n请只输出一个标准 JSON 代码块：\n\`\`\`json\n{"proposed_changes":[{"target":"角色名或道具名","summary":"具体变更描述（如：消耗1张破界符 / 与周明轩公开翻脸）","newStance":"如果立场发生变化填新立场，未变留空"}]}\n\`\`\`\n\n## 第 ${ui.ch} 章正文\n${ed.value}`;
+      runAutoOrPrompt({
+        title: `第 ${ui.ch} 章 · 动态状态变更提取`,
+        desc: "自动抽取伤势/境界/道具消耗/关系变更并推入右侧「待确认」队列：",
+        prompt,
+        modelType: "fast",
+        onAutoResult: reply => {
+          const parsed = extractJson(reply);
+          const list = parsed?.proposed_changes || [];
+          if (list.length) {
+            list.forEach((it, i) => {
+              db.pending.push({
+                id: `p_${Date.now()}_${i}`,
+                ch: ui.ch,
+                target: it.target || "全局设定",
+                summary: it.summary || "",
+                newStance: it.newStance || ""
+              });
+            });
+            save(); renderHeader(); ui.rtab = "pending"; renderRight();
+            toast(`✅ 已提取 ${list.length} 条状态变更，请到右侧「待确认」一键入库`);
+          } else {
+            openModal("状态变更提取结果", `<div class="card">未识别到新的状态变更或 JSON 解析失败，原始回复如下：</div><textarea readonly class="codebox" style="min-height:220px;">${esc(reply)}</textarea>`);
+          }
+        }
+      });
+    };
+
     $("btn-quick-check").onclick = doCheck;
 
     $("btn-style-gems").onclick = () => openModal("文风圣经 & Gemini Gems 知识库导出", `
@@ -969,11 +1263,25 @@
     });
 
     $("btn-handoff-audit").onclick = () => openModal("防吃书中心：换对话交接 & 每 4 章资深编辑审校", `
-      <div class="card"><strong>🔄 1. 生成「新对话防吃书交接包」（每 4 章换新对话）</strong><div class="kv">打包全员最新立场、伤势、道具、伏笔与上章末尾，粘贴进全新 Gemini 对话即可无缝接力。</div><button class="btn btn-sm btn-primary" id="do-ho" style="margin-top:8px;">生成交接包</button></div>
-      <div class="card"><strong>🔍 2. 每 4 章资深主编严苛审校 Prompt</strong><div class="kv">新开干净对话把连续章节交给“资深主编”挑出逻辑矛盾、信息差穿帮与人物 OOC。</div><button class="btn btn-sm btn-primary" id="do-au" style="margin-top:8px;">生成主编审校 Prompt</button></div>
+      <div class="card"><strong>🔄 1. 生成「新对话防吃书交接包」（网页版每 4 章换新对话）</strong><div class="kv">打包全员最新立场、伤势、道具、伏笔与上章末尾；如已开启 API 自动写作，每次请求本身已是无冗余上下文的纯净按需召回。</div><button class="btn btn-sm btn-primary" id="do-ho" style="margin-top:8px;">生成交接包</button></div>
+      <div class="card"><strong>🔍 2. 每 4 章资深主编严苛审校（支持一键自动审稿）</strong><div class="kv">用独立干净的「资深编辑」视角扫描最近连续章节，挑出吃书矛盾、信息差穿帮与人物 OOC，并给出具体改法。</div><button class="btn btn-sm btn-primary" id="do-au" style="margin-top:8px;">⚡ 一键运行主编审校 / Prompt</button></div>
     `, () => {
-      $("do-ho").onclick = () => openPromptModal({ title: "新对话防吃书交接包", desc: "新开干净 Gemini 对话作为首条消息发送：", prompt: `# 新对话防吃书交接包：《${db.title}》\n## 全员立场、伤势与盲区\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 盲区:${c.blindspots.join(";")}`).join("\n")}\n## 道具状态\n${db.wiki.items.map(i => `- ${i.name}:${i.status}x${i.qty}`).join("\n")}\n## 上一章末尾衔接\n${ed.value.slice(-500)}` });
-      $("do-au").onclick = () => openPromptModal({ title: "每 4 章资深主编审校 Prompt", desc: "新开干净对话发给 Gemini 查吃书矛盾：", prompt: `# 资深主编严苛审校：《${db.title}》\n对照以下角色伤势/立场/盲区挑出矛盾与 OOC：\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 盲区:${c.blindspots.join(";")}`).join("\n")}\n\n## 待审正文\n${Object.values(db.chapters).filter(c => c.text.trim()).map(c => `### ${c.title}\n${c.text}`).join("\n\n")}` });
+      $("do-ho").onclick = () => openPromptModal({ title: "新对话防吃书交接包", desc: "新开干净 Gemini 对话作为首条消息发送：", prompt: `# 新对话防吃书交接包：《${db.title}》\n## 全员立场、伤势与盲区\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 盲区:${c.blindspots.join(";")}`).join("\n")}\n## 道具状态\n${db.wiki.items.map(i => `- ${i.name}:${i.status}x${i.qty}`).join("\n")}\n## 未回收伏笔\n${db.outline.hooks.filter(h => h.status === "open").map(h => `- ${h.id}(第${h.planted}章): ${h.summary}`).join("\n") || "无"}\n## 上一章末尾衔接\n${ed.value.slice(-500)}` });
+      $("do-au").onclick = () => {
+        const recent = Object.entries(db.chapters).sort((a, b) => Number(a[0]) - Number(b[0])).filter(([, c]) => c.text.trim()).slice(-4);
+        const prompt = `# 资深主编严苛审校：《${db.title}》（连审最近 ${recent.length} 章）\n请你担任拥有 15 年网文审稿经验的毒舌资深主编，对照下方设定库，逐条挑出吃书矛盾、时间线漏洞、道具数量错误、人物认知盲区穿帮（说漏了自己不该知道的事）与 OOC，并为每条问题给出可直接替换的修改方案：\n\n## 当前设定库权威真相\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 认知盲区:${c.blindspots.join(";")}`).join("\n")}\n## 道具状态\n${db.wiki.items.map(i => `- ${i.name}:${i.status}x${i.qty} (归属:${i.owner})`).join("\n")}\n\n## 待审连续章节\n${recent.map(([, c]) => `### ${c.title}\n${c.text}`).join("\n\n")}`;
+        runAutoOrPrompt({
+          title: `🔍 资深主编 ${recent.length} 章连审报告`,
+          desc: "自动以独立「资深主编」视角排查吃书与矛盾点：",
+          prompt,
+          modelType: "write",
+          onAutoResult: reply => {
+            openModal("📋 资深主编审校报告（Gemini 自动输出）", `<div style="display:flex;justify-content:flex-end;"><button class="btn btn-sm btn-primary" id="au-cp" type="button">复制审校报告</button></div><textarea readonly class="codebox" style="min-height:360px;font-family:var(--font-sans);font-size:13px;">${esc(reply.trim())}</textarea>`, () => {
+              $("au-cp").onclick = () => copy(reply.trim(), "✅ 审校报告已复制");
+            });
+          }
+        });
+      };
     });
 
     $("btn-snapshots").onclick = () => {
@@ -991,7 +1299,7 @@
       });
     };
 
-    renderHeader(); selectCh(1);
+    updateApiButtonBadge(); renderHeader(); selectCh(1);
   </script>
 </body>
 </html>
