@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "novel-style-forge"
+version = "0.1.0"
+description = "200万字中文小说文风提炼与 Gemini 调用工具链（零 API 网页接力 + 可选 Gemini API 自动化）"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = []
+
+[project.optional-dependencies]
+nlp = ["jieba>=0.42.1"]
+api = ["google-genai>=1.0.0", "numpy>=1.26.0"]
+dev = ["pytest>=8.0.0"]
+
+[project.scripts]
+styleforge = "styleforge.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "."]
+testpaths = ["tests"]

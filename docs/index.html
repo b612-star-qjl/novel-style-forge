@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StyleForge Studio — 200万字小说文风提炼与长篇防吃书网文工作台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23A93F2B'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='white' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="零依赖纯浏览器版 StyleForge Studio：200万字小说文风提炼舱（官方免费 Gemini API 一键全自动 / 零 API 网页接力）、类 Scrivener 三栏编辑器、三层大纲树、写前 3 分支挑选、划词快捷浮窗、Wiki 按需召回与交稿前穿帮体检。" />
+  <style>
+    :root {
+      --bg-canvas: #F7F4EE;
+      --bg-sheet: #FDFBF7;
+      --bg-sidebar: #EFEAE0;
+      --bg-elevated: #FAF7F1;
+      --bg-hover: #E6DFD2;
+      --ink-primary: #1F1D1A;
+      --ink-secondary: #605A51;
+      --ink-muted: #867E72;
+      --border-hairline: #DDD6C8;
+      --border-strong: #C9C0AE;
+      --accent: #A93F2B;
+      --accent-hover: #8E3220;
+      --accent-soft: rgba(169, 63, 43, 0.11);
+      --jade: #2E6B4F;
+      --jade-soft: rgba(46, 107, 79, 0.12);
+      --amber: #B5741A;
+      --amber-soft: rgba(181, 116, 26, 0.13);
+      --danger: #BC3428;
+      --danger-soft: rgba(188, 52, 40, 0.12);
+      --shadow-sm: 0 1px 2px rgba(28, 22, 16, 0.06);
+      --shadow-md: 0 10px 26px rgba(28, 22, 16, 0.14);
+      --shadow-float: 0 14px 36px rgba(24, 18, 12, 0.22);
+      --font-serif: "Noto Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+      --font-sans: "PingFang SC", "Microsoft YaHei", "Segoe UI", -apple-system, sans-serif;
+      --font-mono: "Cascadia Code", Consolas, "SFMono-Regular", monospace;
+      --topbar-h: 52px;
+    }
+    [data-theme="dark"] {
+      --bg-canvas: #181715;
+      --bg-sheet: #211F1C;
+      --bg-sidebar: #141311;
+      --bg-elevated: #272420;
+      --bg-hover: #312D28;
+      --ink-primary: #ECE7DD;
+      --ink-secondary: #ABA396;
+      --ink-muted: #7C756A;
+      --border-hairline: #34302B;
+      --border-strong: #4A443D;
+      --accent: #D9654B;
+      --accent-hover: #E57A62;
+      --accent-soft: rgba(217, 101, 75, 0.16);
+      --jade: #55AE84;
+      --jade-soft: rgba(85, 174, 132, 0.16);
+      --amber: #E0A340;
+      --amber-soft: rgba(224, 163, 64, 0.16);
+      --danger: #E26356;
+      --danger-soft: rgba(226, 99, 86, 0.16);
+      --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35);
+      --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.5);
+      --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.65);
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg-canvas); color: var(--ink-primary);
+      font-family: var(--font-sans); font-size: 14px; line-height: 1.55;
+      -webkit-font-smoothing: antialiased; overflow: hidden;
+    }
+    button, input, textarea, select { font-family: inherit; color: inherit; }
+    button { cursor: pointer; border: none; background: transparent; transition: all 140ms ease; }
+    .hidden { display: none !important; }
+
+    /* Topbar */
+    .topbar {
+      height: var(--topbar-h); background: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border-hairline);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 16px; gap: 10px; user-select: none;
+    }
+    .topbar-left, .topbar-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .seal {
+      width: 27px; height: 27px; border-radius: 6px; background: var(--accent); color: #fff;
+      font-family: var(--font-serif); font-weight: 700; font-size: 13px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .book-h1 { margin: 0; font-family: var(--font-serif); font-size: 16px; font-weight: 700; white-space: nowrap; }
+    .pill {
+      font-size: 12px; color: var(--ink-secondary); background: var(--bg-elevated);
+      border: 1px solid var(--border-hairline); padding: 2px 10px; border-radius: 999px; white-space: nowrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px; height: 30px; padding: 0 11px;
+      border-radius: 6px; font-size: 12.5px; font-weight: 500;
+      border: 1px solid var(--border-hairline); background: var(--bg-elevated);
+      color: var(--ink-primary); white-space: nowrap;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-strong); }
+    .btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .btn-primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn-jade { background: var(--jade-soft); border-color: rgba(46, 107, 79, 0.35); color: var(--jade); }
+    .btn-ghost { border-color: transparent; background: transparent; color: var(--ink-secondary); }
+    .btn-ghost:hover { background: var(--bg-hover); color: var(--ink-primary); }
+    .btn-sm { height: 26px; padding: 0 8px; font-size: 12px; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* 3-Pane Studio */
+    .studio {
+      height: calc(100vh - var(--topbar-h));
+      display: grid; grid-template-columns: 284px minmax(420px, 1fr) 340px;
+      overflow: hidden;
+    }
+    .pane { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
+    .pane-left { background: var(--bg-sidebar); border-right: 1px solid var(--border-hairline); }
+    .pane-center { background: var(--bg-canvas); position: relative; }
+    .pane-right { background: var(--bg-sidebar); border-left: 1px solid var(--border-hairline); }
+
+    .seg-tabs {
+      display: flex; gap: 3px; padding: 8px 10px;
+      border-bottom: 1px solid var(--border-hairline); flex-shrink: 0;
+    }
+    .seg-tab {
+      flex: 1; height: 28px; border-radius: 6px; font-size: 12px; font-weight: 500;
+      color: var(--ink-secondary); display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .seg-tab:hover { background: var(--bg-hover); color: var(--ink-primary); }
+    .seg-tab.active { background: var(--bg-sheet); color: var(--ink-primary); box-shadow: var(--shadow-sm); font-weight: 600; }
+    .badge-num {
+      font-size: 11px; min-width: 17px; height: 17px; padding: 0 5px; border-radius: 999px;
+      background: var(--accent); color: #fff; display: inline-grid; place-items: center; font-weight: 600;
+    }
+    .scroll-body { flex: 1; overflow-y: auto; padding: 12px; }
+    .scroll-body::-webkit-scrollbar { width: 6px; }
+    .scroll-body::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
+
+    /* Cards & Tree */
+    .sec-title {
+      font-size: 11.5px; font-weight: 600; color: var(--ink-muted);
+      margin: 0 0 6px 2px; display: flex; align-items: center; justify-content: space-between;
+    }
+    .card {
+      background: var(--bg-sheet); border: 1px solid var(--border-hairline);
+      border-radius: 10px; padding: 11px 12px; margin-bottom: 10px; font-size: 12.5px;
+    }
+    .card-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 5px; }
+    .card-name { font-family: var(--font-serif); font-size: 13.5px; font-weight: 700; }
+    .kv { margin: 3px 0; color: var(--ink-secondary); line-height: 1.48; }
+    .kv strong { color: var(--ink-primary); font-weight: 600; }
+    .tag {
+      font-size: 11px; padding: 1px 7px; border-radius: 999px; font-weight: 600;
+      background: var(--bg-hover); color: var(--ink-secondary); display: inline-block;
+    }
+    .tag-jade { background: var(--jade-soft); color: var(--jade); }
+    .tag-amber { background: var(--amber-soft); color: var(--amber); }
+    .tag-danger { background: var(--danger-soft); color: var(--danger); }
+    .blind-box {
+      margin-top: 6px; padding: 6px 8px; border-radius: 6px;
+      background: var(--amber-soft); font-size: 11.5px; color: var(--ink-primary);
+    }
+
+    .ch-row {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 9px; border-radius: 6px; font-size: 13px; text-align: left; margin-bottom: 3px;
+    }
+    .ch-row:hover { background: var(--bg-hover); }
+    .ch-row.active { background: var(--bg-sheet); font-weight: 600; box-shadow: var(--shadow-sm); }
+    .scene-list { margin: 2px 0 6px 14px; padding-left: 10px; border-left: 1px dashed var(--border-strong); display: flex; flex-direction: column; gap: 3px; }
+    .scene-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between;
+      padding: 5px 8px; border-radius: 6px; font-size: 12px; color: var(--ink-secondary); text-align: left;
+    }
+    .scene-btn:hover { background: var(--bg-hover); color: var(--ink-primary); }
+    .scene-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+
+    /* Center Area */
+    .branch-ribbon {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 20px; background: var(--bg-elevated); border-bottom: 1px solid var(--border-hairline); flex-shrink: 0;
+    }
+    .branch-drawer {
+      background: var(--bg-sidebar); border-bottom: 1px solid var(--border-strong);
+      padding: 14px 20px; max-height: 54vh; overflow-y: auto; flex-shrink: 0;
+    }
+    .branch-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 10px; }
+    .branch-card {
+      background: var(--bg-sheet); border: 1.5px solid var(--border-hairline); border-radius: 10px;
+      padding: 12px; display: flex; flex-direction: column; gap: 7px; cursor: pointer;
+    }
+    .branch-card:hover { border-color: var(--border-strong); transform: translateY(-1px); }
+    .branch-card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .branch-letter {
+      width: 24px; height: 24px; border-radius: 6px; background: var(--bg-hover);
+      display: grid; place-items: center; font-weight: 700; font-size: 12.5px; flex-shrink: 0;
+    }
+    .branch-card.selected .branch-letter { background: var(--accent); color: #fff; }
+    .confirm-bar { margin-top: 12px; display: flex; gap: 8px; }
+    .input {
+      width: 100%; padding: 6px 10px; border-radius: 6px; font-size: 12.5px;
+      border: 1px solid var(--border-hairline); background: var(--bg-sheet); outline: none;
+    }
+    .input:focus { border-color: var(--accent); }
+
+    .scene-bar {
+      background: var(--bg-elevated); border-bottom: 1px solid var(--border-hairline);
+      padding: 10px 20px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; flex-shrink: 0;
+    }
+    .editor-head {
+      padding: 10px 24px 6px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; flex-shrink: 0;
+    }
+    .ch-title-input {
+      font-family: var(--font-serif); font-size: 20px; font-weight: 700;
+      border: none; background: transparent; outline: none; flex: 1; min-width: 170px;
+    }
+    .cast-strip {
+      padding: 0 24px 8px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+      font-size: 12px; color: var(--ink-muted); flex-shrink: 0;
+    }
+    .cast-chip {
+      padding: 2px 8px; border-radius: 999px; background: var(--bg-sheet);
+      border: 1px solid var(--border-hairline); color: var(--ink-secondary); font-size: 11.5px;
+    }
+    .cast-chip.injured { border-color: rgba(188, 52, 40, 0.45); background: var(--danger-soft); color: var(--danger); }
+
+    .sheet-wrap { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 24px 22px; display: flex; justify-content: center; }
+    .paper-sheet {
+      width: 100%; max-width: 760px; min-height: 100%; background: var(--bg-sheet);
+      border: 1px solid var(--border-hairline); border-radius: 10px; box-shadow: var(--shadow-sm);
+      padding: 26px 34px; display: flex; flex-direction: column;
+    }
+    .editor-ta {
+      width: 100%; flex: 1; min-height: 440px; border: none; outline: none; resize: none;
+      background: transparent; font-family: var(--font-serif); font-size: 16.5px; line-height: 1.92; letter-spacing: 0.02em;
+    }
+    .statusbar {
+      height: 36px; padding: 0 20px; background: var(--bg-sidebar); border-top: 1px solid var(--border-hairline);
+      display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--ink-secondary); flex-shrink: 0;
+    }
+
+    /* Floating Selection Popover */
+    .popover {
+      position: fixed; z-index: 60; background: #1F1D1A; color: #F5F1E8;
+      border-radius: 9px; padding: 5px 6px; display: flex; align-items: center; gap: 4px;
+      box-shadow: var(--shadow-float); border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .pop-btn { height: 27px; padding: 0 9px; border-radius: 6px; font-size: 12px; color: #F5F1E8; }
+    .pop-btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .pop-sel { height: 25px; background: rgba(255, 255, 255, 0.12); color: #F5F1E8; border: 1px solid rgba(255, 255, 255, 0.2); border-radius: 5px; font-size: 11.5px; padding: 0 5px; }
+    .pop-sel option { color: #111; background: #fff; }
+
+    /* Filters, Sparkline, Issues */
+    .pills { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+    .fpill {
+      height: 25px; padding: 0 9px; border-radius: 999px; font-size: 11.5px;
+      border: 1px solid var(--border-hairline); background: var(--bg-elevated); color: var(--ink-secondary);
+    }
+    .fpill.active { background: var(--ink-primary); color: var(--bg-sheet); border-color: var(--ink-primary); }
+    .spark { display: flex; align-items: flex-end; gap: 4px; height: 42px; margin-top: 8px; }
+    .spark-bar { flex: 1; border-radius: 3px 3px 0 0; background: var(--accent); opacity: 0.85; }
+    .spark-bar.dry { background: var(--border-strong); opacity: 0.55; }
+    .issue-card {
+      background: var(--bg-sheet); border: 1px solid var(--border-hairline);
+      border-left: 3px solid var(--danger); border-radius: 6px; padding: 9px 10px; margin-bottom: 8px; font-size: 12px;
+    }
+    .issue-card.warn { border-left-color: var(--amber); }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { padding: 4px 10px; border-radius: 6px; background: var(--bg-sheet); border: 1px solid var(--border-hairline); font-size: 12px; }
+    .chip:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* Modal & Toast */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 80; background: rgba(20, 16, 12, 0.45);
+      display: flex; justify-content: flex-end;
+    }
+    .modal-sheet {
+      width: min(650px, 95vw); height: 100%; background: var(--bg-sheet);
+      border-left: 1px solid var(--border-strong); box-shadow: var(--shadow-float);
+      display: flex; flex-direction: column;
+    }
+    .modal-head {
+      padding: 14px 18px; border-bottom: 1px solid var(--border-hairline);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .modal-head h2 { margin: 0; font-family: var(--font-serif); font-size: 16px; }
+    .modal-body { flex: 1; overflow-y: auto; padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .codebox {
+      width: 100%; min-height: 220px; padding: 11px; border-radius: 6px;
+      border: 1px solid var(--border-hairline); background: var(--bg-canvas);
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.55; resize: vertical;
+    }
+    .toast {
+      position: fixed; bottom: 46px; left: 50%; transform: translateX(-50%); z-index: 100;
+      background: #1F1D1A; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: 12.5px; box-shadow: var(--shadow-md);
+    }
+    @media (max-width: 1100px) {
+      .studio { grid-template-columns: 240px minmax(340px, 1fr) 290px; }
+      .branch-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 820px) {
+      html, body { overflow: auto; }
+      .studio { height: auto; grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="seal">墨</div>
+      <h1 class="book-h1" id="book-title">霜穹暗账</h1>
+      <span class="pill" id="style-pill">冷峻短句悬疑文风</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-primary" id="btn-extract-cabin" type="button">📚 200万字文风提炼舱</button>
+      <button class="btn" id="btn-style-gems" type="button">文风圣经 &amp; Gems</button>
+      <button class="btn" id="btn-handoff-audit" type="button">换对话交接 / 4章审校</button>
+      <button class="btn" id="btn-snapshots" type="button">快照回滚</button>
+      <button class="btn" id="btn-publish-export" type="button">发布友好导出</button>
+      <button class="btn btn-ghost" id="btn-theme" type="button">夜色</button>
+    </div>
+  </header>
+
+  <main class="studio">
+    <aside class="pane pane-left">
+      <nav class="seg-tabs">
+        <button class="seg-tab active" data-ltab="outline" type="button">大纲树</button>
+        <button class="seg-tab" data-ltab="hooks" type="button">伏笔板</button>
+        <button class="seg-tab" data-ltab="timeline" type="button">时间轴</button>
+        <button class="seg-tab" data-ltab="toolbox" type="button">起名箱</button>
+      </nav>
+      <div class="scroll-body" id="left-body"></div>
+    </aside>
+
+    <section class="pane pane-center">
+      <div class="branch-ribbon">
+        <div id="branch-ribbon-text" style="display:flex;align-items:center;gap:8px;font-size:12.5px;"></div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm" id="btn-toggle-branches" type="button">展开分支</button>
+          <button class="btn btn-sm btn-ghost" id="btn-gen-branch" type="button">生成3分支Prompt</button>
+        </div>
+      </div>
+
+      <div class="branch-drawer hidden" id="branch-drawer">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-family:var(--font-serif);font-size:14px;">写前故事分支挑选（拍板锁定后再开写）</strong>
+          <button class="btn btn-sm btn-ghost" id="btn-close-branches" type="button">收起 ✕</button>
+        </div>
+        <div class="branch-grid" id="branch-grid"></div>
+        <div class="confirm-bar">
+          <input class="input" id="branch-custom" placeholder="可选：追加你的个人微调或混合走向（如：保留B的暗查路线，但让周岚提前露底）" />
+          <button class="btn btn-primary" id="btn-lock-branch" type="button">拍板锁定本章走向</button>
+        </div>
+      </div>
+
+      <div class="scene-bar hidden" id="scene-bar">
+        <div>
+          <strong id="scene-title" style="font-size:13px;"></strong>
+          <div id="scene-meta" style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;font-size:12px;">
+          <label>画面感 <input id="sl-v" type="range" min="1" max="5" value="4" style="width:62px;accent-color:var(--accent);" /> <span id="vl-v">4</span></label>
+          <label>对话 <input id="sl-d" type="range" min="1" max="5" value="3" style="width:62px;accent-color:var(--accent);" /> <span id="vl-d">3</span></label>
+          <label>动作 <input id="sl-a" type="range" min="1" max="5" value="4" style="width:62px;accent-color:var(--accent);" /> <span id="vl-a">4</span></label>
+          <button class="btn btn-sm btn-primary" id="btn-scene-expand" type="button">生成本场景扩写 Prompt</button>
+          <button class="btn btn-sm btn-ghost" id="btn-scene-close" type="button">✕</button>
+        </div>
+      </div>
+
+      <div class="editor-head">
+        <input class="ch-title-input" id="ch-title" type="text" placeholder="本章标题…" />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" id="btn-compose" type="button">组装写作 Prompt</button>
+          <button class="btn btn-sm" id="btn-golden" type="button">黄金三章</button>
+          <button class="btn btn-sm" id="btn-hooks" type="button">章末断章钩子</button>
+          <button class="btn btn-sm" id="btn-snap" type="button">存快照</button>
+          <button class="btn btn-sm btn-jade" id="btn-diff" type="button">保存并提取状态变更</button>
+        </div>
+      </div>
+
+      <div class="cast-strip" id="cast-strip"></div>
+
+      <div class="sheet-wrap">
+        <div class="paper-sheet">
+          <textarea class="editor-ta" id="editor" spellcheck="false" placeholder="在此撰写或粘贴 Gemini 生成的正文…&#10;&#10;💡 用鼠标划选任意一段文字，立即呼出「扩写注水 / 去 AI 味 / 情绪放大 / 3版对比」网文快捷浮窗！"></textarea>
+        </div>
+      </div>
+
+      <footer class="statusbar">
+        <div style="display:flex;gap:14px;">
+          <span id="st-words">纯汉字：0</span>
+          <span id="st-para">段均：0 字</span>
+          <span id="st-dial">对话占比：0%</span>
+          <span>本地自动保存</span>
+        </div>
+        <button class="btn btn-sm" id="btn-quick-check" type="button">交稿前全项体检 →</button>
+      </footer>
+    </section>
+
+    <aside class="pane pane-right">
+      <nav class="seg-tabs">
+        <button class="seg-tab active" data-rtab="wiki" type="button">Wiki 卡片</button>
+        <button class="seg-tab" data-rtab="pending" type="button">待确认 <span class="badge-num hidden" id="pending-badge">0</span></button>
+        <button class="seg-tab" data-rtab="check" type="button">质检体检</button>
+      </nav>
+      <div class="scroll-body" id="right-body"></div>
+    </aside>
+  </main>
+
+  <div class="popover hidden" id="popover">
+    <button class="pop-btn" id="pop-expand" type="button">✨ 扩写注水</button>
+    <button class="pop-btn" id="pop-deai" type="button">🧹 去 AI 味</button>
+    <select class="pop-sel" id="pop-emo">
+      <option value="arrogant">更嚣张</option>
+      <option value="oppressive">更压抑</option>
+      <option value="funny">更搞笑</option>
+      <option value="hype" selected>更燃</option>
+    </select>
+    <button class="pop-btn" id="pop-amp" type="button">🔥 情绪放大</button>
+    <button class="pop-btn" id="pop-var" type="button">🔀 3版对比</button>
+  </div>
+
+  <div class="modal-bg hidden" id="modal">
+    <div class="modal-sheet">
+      <div class="modal-head">
+        <h2 id="modal-title">提示词工作区</h2>
+        <button class="btn btn-sm btn-ghost" id="btn-modal-close" type="button">关闭 ✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script>
+    const STORE_KEY = "styleforge_pages_studio_v1";
+    const DEFAULT_DB = {
+      title: "霜穹暗账",
+      stylePack: {
+        styleName: "冷峻短句悬疑文风（示例）",
+        metrics: { avgSent: 15.4, avgClause: 7.4, shortRatio: 0.38, dialogueRatio: 0.38, avgPara: 50 },
+        blocked: ["沈孤鸿", "陆青衣", "顾长老", "青霜宗", "九霄阁", "天墟城", "玄冥诀"],
+        bible: `# 《冷峻短句悬疑文风》文风圣经\n\n## 一、叙述视角与留白\n- 贴近有限第三人称，用物理动作、温度与声响替代抽象心理形容词。\n\n## 二、量化节奏锚点\n- 句均 15.4 字 | 分句 7.4 字 | 短句占比 38% | 对话占比 38% | 手机段均 ~50 字。\n\n## 三、去 AI 味红线\n- 严禁「闪过一丝不易察觉」「空气仿佛凝固」「嘴角微微上扬」「命运的齿轮开始转动」「深吸一口气」「五味杂陈」。`,
+        gemInst: `你是「冷峻短句悬疑文风」专属小说执笔引擎。\n1. 严格遵循句均 15.4 字、段均 ~50 字的手机清爽短段节奏。\n2. 每个角色开口说话必须严格基于其个人利益立场与说话腔调，严禁说漏其「认知盲区」中的秘密。\n3. 严禁混入原著人名设定，严禁使用任何大模型高频套话。`,
+        exemplars: [{
+          id: "EX-001", scene: "dialogue_conflict",
+          plain: "两人在屋里围绕失踪账册对质，对方威胁主角别管闲事，主角冷淡反击并划定底线。",
+          styled: "茶早就凉了。他没碰。\n“底稿呢？”对面的人抬眼。\n“烧了。”\n屋里静了一瞬。窗外铁皮被风刮得咔哒作响。\n“你最好想清楚后果。”\n“想清楚了。”他合上文件夹，“条件你开，底线我划。”",
+          notes: "开篇六字冷场定调；台词砍掉一切寒暄；用窗外铁皮声替代“空气凝固”。"
+        }]
+      },
+      outline: {
+        goldenFinger: "穿透式数据直觉 + 原始三联单暗账线索",
+        dopamineLoop: "发现账目异常 → 立场交锋亮实锤 → 撕开一层势力黑幕",
+        mainGoal: "彻查第七区断暖黑洞，重构霜穹城配额秩序",
+        volumes: [{ num: 1, title: "霜降暗账", start: 1, end: 12, arc: "起：三千吨缺口 → 承：与周岚试探交锋 → 转：第七区暗巷遇袭 → 合：密室阀门真相曝光" }],
+        scenes: {
+          1: [
+            { id: "S1", title: "冷夜核账", loc: "审计署档案室", chars: ["陈默"], conflict: "暖气管异响中锁定涂改过磅单", reveal: "签发人栏被刻意涂改", words: 600 },
+            { id: "S2", title: "不速之客", loc: "审计署档案室", chars: ["陈默", "周岚"], conflict: "周岚深夜突击巡查试探底牌", reveal: "周岚明面压案实则另有所图", words: 900 },
+            { id: "S3", title: "门外脚步", loc: "走廊暗处", chars: ["陈默", "赵阔"], conflict: "赵阔派人盯梢被识破，暗杀危机迫近", reveal: "能源局已察觉档案室异动", words: 600 }
+          ]
+        },
+        hooks: [
+          { id: "HK-001", planted: 1, payoff: 6, status: "open", summary: "过磅单背面一道不属于审计署的暗红色印泥残痕" },
+          { id: "HK-002", planted: 1, payoff: 4, status: "open", summary: "三年前第七区断暖夜值班表被撕掉的第三页" }
+        ],
+        timeline: [{ ch: 1, time: "寒潮预警第1天 · 23:15", loc: "审计署档案室", event: "陈默锁定三千吨缺口并与周岚深夜对质" }]
+      },
+      wiki: {
+        characters: [
+          { name: "陈默", aliases: ["陈审计"], tier: "三级审计员", status: "受伤", injuries: ["右手骨折"], loc: "第七工业区", stance: "只认原始凭证，不站任何派系", speech: "短句直给，习惯甩精确数字逼问", catchphrase: "账本不会撒谎", blindspots: ["不知道副城主周岚也在暗查能源局局长"] },
+          { name: "周岚", aliases: ["周副城主"], tier: "副城主", status: "存活", injuries: [], loc: "城主府东厅", stance: "大局维稳优先，宁可内部压案", speech: "语调平缓，善用反问试探底牌", catchphrase: "先稳住盘子", blindspots: ["不知道陈默手握原始过磅单复印件"] },
+          { name: "赵阔", aliases: ["赵科长"], tier: "调度科长", status: "存活", injuries: [], loc: "第七工业区", stance: "死保能源局利益，必要时灭口", speech: "先打太极，触及底线瞬间翻脸", catchphrase: "按规矩办", blindspots: ["以为原始过磅单已在三年前烧毁"] }
+        ],
+        items: [
+          { name: "三联原始过磅单", owner: "陈默", qty: 1, status: "完好", effect: "证明三千吨热煤去向" },
+          { name: "应急热能信号弹", owner: "陈默", qty: 0, status: "已消耗", effect: "强光致盲并呼叫巡逻队" }
+        ],
+        locations: [
+          { name: "第七工业区", region: "下层矿道", desc: "老旧供暖管道密布，寒雾终年不散", travel: { "城主府东厅": 3, "北境冻土哨站": 72 } },
+          { name: "北境冻土哨站", region: "地表外围", desc: "零下六十度极寒前哨", travel: { "第七工业区": 72 } }
+        ]
+      },
+      pending: [
+        { id: "CHG-01", ch: 1, target: "周岚", summary: "向陈默下达48小时封口令，进入暗中博弈期", newStance: "48小时内压住暗账风声，同时监视陈默与赵阔" },
+        { id: "CHG-02", ch: 1, target: "世界事实", summary: "确认第七工业区上月热煤缺口精确为 3120 吨" }
+      ],
+      chapters: {
+        1: {
+          title: "第1章 霜降暗账",
+          text: "茶早就凉了。陈默没碰。\n\n桌灯昏黄，把三张泛黄的过磅单照得发白。暖气管在墙角咔哒响了一声，热气却断断续续。\n\n“三千一百二十吨。”陈默抬眼，左手压住纸角，“上月第七工业区的账，对不上。”\n\n周岚站在桌对面，没坐。她摘下眼镜擦了擦镜片。\n\n“陈审计，”她声音很平，“明天寒潮峰值就到。现在把账捅出去，第七区会不会连夜炸锅？”\n\n“账本不会撒谎。”陈默把纸推过去半寸，“缺的煤去了哪，冻死的人找谁算？”\n\n屋里静了一瞬。走廊尽头传来铁门合拢的闷响。\n\n周岚重新戴上眼镜，看了他两秒：“四十八小时。把底稿锁进保险柜，不要让赵阔知道你碰过这批单子。”",
+          snapshots: [{ id: "snap_001", time: "初始示例", note: "初稿备份", words: 213, text: "茶早就凉了。陈默没碰。\n\n桌灯昏黄，把三张泛黄的过磅单照得发白。" }],
+          branchSet: null
+        },
+        2: {
+          title: "第2章 暗道试探",
+          text: "",
+          snapshots: [],
+          branchSet: {
+            selected: "", custom: "",
+            branches: [
+              { id: "A", title: "正面施压：直闯第七区调度室", conflict: "陈默无视封口令，直接亮副本逼赵阔露馅", stance: "陈默数字正义掀桌 vs 赵阔恼羞成怒动私卫", beats: ["清晨单人推开调度室铁门", "当众念出三笔幽灵煤车编号", "赵阔下令封锁楼层", "陈默亮出定时公开备份逼停围堵"], cost: "彻底与能源局撕破脸", ripple: "倒逼周岚提前表态站队" },
+              { id: "B", title: "暗度陈仓：假交残账引蛇出洞", conflict: "陈默顺从封口令，故意留错编号钓鱼", stance: "陈默冷眼设局 vs 周岚将计就计试探", beats: ["上交故意漏页的简报给周岚", "当夜第七区旧煤道出现搬运黑影", "陈默左手持手电摸入暗道发现旧值班表"], cost: "孤身深入险地随时遭灭口", ripple: "提前挖出三年前父亲遇难物证" },
+              { id: "C", title: "突发危机：第七区主阀凌晨骤停", conflict: "三号管道突然爆裂引发全区恐慌", stance: "救命优先还是抢救档案的抉择", beats: ["凌晨三点低温警报刺耳响起", "陈默冲入失压阀井核对压力表", "发现阀门被人为反锁，暗处有人拔刀"], cost: "第七区出现冻伤", ripple: "悬疑升级为全城生存倒计时" }
+            ]
+          }
+        }
+      }
+    };
+
+    let db = (() => { try { const r = localStorage.getItem(STORE_KEY); if (r) return JSON.parse(r); } catch {} return JSON.parse(JSON.stringify(DEFAULT_DB)); })();
+    const ui = { ch: 1, ltab: "outline", rtab: "wiki", wfilter: "recalled", scene: null, pickOpt: "", sel: null, plat: "fanqie", check: null, names: [], titles: [], showAddC: false };
+    const cabin = { name: "", chars: 0, chCount: 0, drift: "", metrics: null, blocked: [], batches: [], replies: [], redPrompt: "", redReply: "", apiKey: localStorage.getItem("sf_gemini_api_key") || "", running: false, progress: "" };
+
+    const $ = id => document.getElementById(id);
+    const esc = s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    const cjk = t => (String(t || "").match(/[\u4e00-\u9fff]/g) || []).length;
+    const save = () => { try { localStorage.setItem(STORE_KEY, JSON.stringify(db)); } catch {} };
+    const toast = m => { const el = $("toast"); el.textContent = m; el.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.add("hidden"), 2500); };
+    const copy = async (t, m = "✅ 已复制到剪贴板") => { try { await navigator.clipboard.writeText(t); toast(m); } catch { toast("请全选上方文本框手动复制"); } };
+    const dlFile = (name, text) => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" })); a.download = name; a.click(); };
+    const openModal = (title, html, mount) => { $("modal-title").textContent = title; $("modal-body").innerHTML = html; $("modal").classList.remove("hidden"); if (mount) mount($("modal-body")); };
+    const closeModal = () => $("modal").classList.add("hidden");
+
+    function openPromptModal({ title, desc, prompt, replace = false }) {
+      const rep = replace ? `<div style="border-top:1px solid var(--border-hairline);padding-top:10px;"><strong style="font-size:12.5px;">把 Gemini 改写结果粘回此处，一键原地替换选区：</strong><textarea id="m-rep" class="codebox" style="min-height:110px;font-family:var(--font-serif);font-size:14px;margin-top:6px;"></textarea><div style="display:flex;justify-content:flex-end;margin-top:6px;"><button id="m-apply" class="btn btn-primary" type="button">✓ 原地替换选中段落</button></div></div>` : "";
+      openModal(title, `<p style="margin:0;font-size:12.5px;color:var(--ink-secondary);">${esc(desc)}</p><div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">可直接发给 Gemini 的提示词</strong><button id="m-cp" class="btn btn-sm btn-primary" type="button">一键复制 Prompt</button></div><textarea readonly class="codebox">${esc(prompt)}</textarea>${rep}`, () => {
+        $("m-cp").onclick = () => copy(prompt, "✅ Prompt 已复制");
+        if (replace) $("m-apply").onclick = () => {
+          const v = $("m-rep").value.trim(); if (!v || !ui.sel) return toast("请先粘贴改写内容");
+          const ed = $("editor"); ed.value = ed.value.slice(0, ui.sel.s) + v + ed.value.slice(ui.sel.e);
+          db.chapters[ui.ch].text = ed.value; ui.sel = null; $("popover").classList.add("hidden");
+          save(); updateStats(); renderRight(); closeModal(); toast("✅ 已原地替换选中段落");
+        };
+      });
+    }
+
+    function recalled(text) {
+      const p = (text || "") + " " + (db.chapters[ui.ch]?.branchSet?.selected || "");
+      const chars = db.wiki.characters.filter(c => [c.name, ...(c.aliases || [])].some(k => k && p.includes(k)));
+      const set = new Set(chars.map(c => c.name));
+      return { chars, items: db.wiki.items.filter(i => p.includes(i.name) || set.has(i.owner)), locs: db.wiki.locations.filter(l => p.includes(l.name)) };
+    }
+
+    function extractJson(raw) {
+      const m = raw.match(/```(?:json|JSON)?\s*(\{[\s\S]*?\})\s*```/);
+      const s = m ? m[1] : raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
+      if (!s) return null;
+      try { return JSON.parse(s.replace(/,(\s*[}\]])/g, "$1")); } catch { return null; }
+    }
+
+    /* --- 200万字提炼舱 --- */
+    function sliceNovel(raw, fname) {
+      const norm = raw.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+      const total = cjk(norm);
+      const lines = norm.split("\n");
+      const re = /^\s*(?:正文\s*)?(?:第[零一二三四五六七八九十百千万0-9]{1,8}[章回节卷]|Chapter\s+\d+)/i;
+      const chs = []; let t = "开篇", buf = [];
+      for (const ln of lines) {
+        if (ln.length <= 55 && re.test(ln) && buf.length) {
+          const b = buf.join("\n").trim(); if (cjk(b) >= 80) chs.push({ title: t, text: b }); t = ln.trim(); buf = [];
+        } else if (ln.trim()) buf.push(ln.trim());
+      }
+      if (buf.length) { const b = buf.join("\n").trim(); if (cjk(b) >= 80) chs.push({ title: t, text: b }); }
+      if (chs.length < 4) {
+        chs.length = 0; const sz = Math.max(1200, Math.floor(norm.length / 12));
+        for (let i = 0; i < norm.length; i += sz) { const b = norm.slice(i, i + sz).trim(); if (cjk(b) >= 80) chs.push({ title: `分节 ${chs.length + 1}`, text: b }); }
+      }
+      const stat = txt => {
+        const len = cjk(txt) || 1, ps = txt.split("\n").filter(Boolean), ss = txt.split(/[。！？!?]+/).map(cjk).filter(Boolean);
+        const avgSent = ss.length ? Number((ss.reduce((a, b) => a + b, 0) / ss.length).toFixed(1)) : 15;
+        const shortRatio = ss.length ? Number((ss.filter(x => x <= 10).length / ss.length).toFixed(3)) : 0.3;
+        const dial = (txt.match(/“[^”\n]*”|「[^」\n]*」/g) || []).reduce((a, s) => a + cjk(s), 0);
+        return { avgSent, avgClause: Number((avgSent / 2.1).toFixed(1)), shortRatio, dialogueRatio: Number((dial / len).toFixed(3)), avgPara: Math.round(len / Math.max(1, ps.length)) };
+      };
+      const n = chs.length;
+      const earlyM = stat(chs.slice(0, Math.max(1, Math.floor(n * 0.25))).map(x => x.text).join("\n"));
+      const matChs = chs.slice(Math.floor(n * 0.30), Math.max(Math.floor(n * 0.30) + 1, Math.floor(n * 0.95)));
+      const matTxt = matChs.map(x => x.text).join("\n");
+      const matM = stat(matTxt);
+
+      const ner = matTxt.slice(0, 350000), cnt = new Map();
+      const stop = new Set(["众人","自己","对方","两人","他们","她们","我们","没有","不是","声音","目光","脸色","眉头","脚步","身形","此时","此刻","忽然","突然","只见","只听","不过","只是","虽然","然而","怎么","什么","天下","江湖","世界","地方","时候","境界","家族","宗门","宫殿","长老","宗主","掌门","弟子","公子","姑娘","前辈","大人","将军"]);
+      for (const m of ner.matchAll(/(?:^|[\n，,。！？!?\s“”])([\u4e00-\u9fff]{2,3})(?:冷声|沉声|笑道|喝道|怒道|问道|说道|道[：:，,]|嗤笑|皱眉|抬眼|起身|转身|冷哼)/g)) {
+        if (!stop.has(m[1]) && !/[的了着过是在有不没]/.test(m[1])) cnt.set(m[1], (cnt.get(m[1]) || 0) + 2);
+      }
+      for (const m of ner.matchAll(/([\u4e00-\u9fff]{2,3}[宗派阁殿宫谷盟城州域界诀功术阵印丹境族司卫])/g)) {
+        if (m[1].length >= 3 && !stop.has(m[1]) && !/[的了着过是在有不没这那他她我你从向到与和但而却便就只又]/.test(m[1])) cnt.set(m[1], (cnt.get(m[1]) || 0) + 1);
+      }
+      const blocked = [...cnt.entries()].filter(([, v]) => v >= 3).sort((a, b) => b[1] - a[1]).slice(0, 50).map(([k]) => k);
+
+      const pick = Math.min(16, matChs.length), step = matChs.length / Math.max(1, pick), exs = [];
+      for (let i = 0; i < pick; i++) { const c = matChs[Math.min(matChs.length - 1, Math.floor(i * step))]; exs.push({ title: c.title, text: c.text.slice(0, 1400) }); }
+      const bCount = Math.min(4, Math.max(1, Math.ceil(exs.length / 4)));
+      const sName = `${fname.replace(/\.[^.]+$/, "")}文风`;
+      const batches = [];
+      for (let b = 0; b < bCount; b++) {
+        const sl = exs.slice(b * 4, (b + 1) * 4);
+        const prompt = `# 任务：200万字小说纯文风微观解剖与逆向对照范文提取（第 ${b + 1}/${bCount} 批）\n\n你是一位资深中文小说文体学主编。我们正在提炼「${sName}」用于创作全新故事。\n1. 彻底去剧情化：严禁复述剧情，只解剖句法节奏、动词密度、感官偏好与留白。\n2. 逆向对照法：挑 3~4 段代表性原著放进 \`original_passage\`，逆向写白开水草稿 \`plain_skeleton\` 并拆解 \`craft_notes\`。\n3. 严禁把以下原著专名写入通用规律：${blocked.slice(0, 30).join("、") || "（无）"}\n\n请只输出一个标准 JSON 代码块：\n\`\`\`json\n{"batch_id":${b + 1},"style_observations":["可执行技法观察1"],"anti_ai_contrasts":["原著规避AI套话的做法"],"exemplars":[{"id":"B0${b + 1}-01","scene_type":"dialogue_conflict","plain_skeleton":"平淡草稿...","original_passage":"一字不改原著段...","craft_notes":"技法拆解..."}]}\n\`\`\`\n\n---\n${sl.map((e, i) => `### 切片 ${i + 1} | ${e.title}\n\`\`\`text\n${e.text}\n\`\`\``).join("\n\n")}`;
+        batches.push({ id: b + 1, file: `map_batch_0${b + 1}.md`, chars: cjk(prompt), prompt });
+      }
+      Object.assign(cabin, {
+        name: fname.replace(/\.[^.]+$/, ""), chars: total, chCount: n, metrics: matM, blocked,
+        drift: `前期句均 ${earlyM.avgSent} 字 / 对话 ${Math.round(earlyM.dialogueRatio * 100)}% → 成熟期(30%~95%)句均 ${matM.avgSent} 字 / 短句 ${Math.round(matM.shortRatio * 100)}% / 对话 ${Math.round(matM.dialogueRatio * 100)}% / 手机段均 ${matM.avgPara} 字`,
+        batches, replies: batches.map(() => ""), redPrompt: "", redReply: ""
+      });
+      db.stylePack.styleName = sName; db.stylePack.metrics = matM; if (blocked.length) db.stylePack.blocked = blocked;
+      save(); renderHeader();
+    }
+
+    function buildReduce() {
+      const obs = [], anti = [], exs = [];
+      for (const r of cabin.replies) {
+        const o = extractJson(r || ""); if (!o) continue;
+        (o.style_observations || []).forEach(x => obs.push(String(x)));
+        (o.anti_ai_contrasts || []).forEach(x => anti.push(String(x)));
+        (o.exemplars || []).forEach(e => { if (e.original_passage && e.plain_skeleton) exs.push({ id: e.id || `EX-${exs.length + 1}`, scene: e.scene_type || "dialogue_conflict", plain: e.plain_skeleton, styled: e.original_passage, notes: e.craft_notes || "" }); });
+      }
+      const m = cabin.metrics || db.stylePack.metrics;
+      cabin.redPrompt = `# 任务：合成六维《${db.stylePack.styleName} · 文风圣经》\n严禁出现原著专名：${cabin.blocked.slice(0, 35).join("、")}\n\n## 全书量化锚点（${cabin.chars.toLocaleString()}字 / ${cabin.chCount}章）\n- ${cabin.drift}\n- 句均 ${m.avgSent} 字 | 分句 ${m.avgClause} 字 | 短句 ${Math.round(m.shortRatio * 100)}% | 对话 ${Math.round(m.dialogueRatio * 100)}% | 手机段均 ${m.avgPara} 字\n\n## 分批观察汇总\n${obs.map(x => `- ${x}`).join("\n") || "- 请结合量化指标提炼"}\n\n## 反AI味对照\n${anti.map(x => `- ${x}`).join("\n") || "- 严禁空气凝固、嘴角微微上扬、闪过一丝不易察觉"}\n\n请输出六维《文风圣经》Markdown：1.叙述视角与留白 2.句法节奏硬指标 3.词汇与感官 4.对话与动作插白 5.五类场景切换 6.防串戏与去AI味红线。`;
+      return { obs, anti, exs };
+    }
+
+    async function callGemini(key, model, prompt) {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.35 } })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error?.message || `HTTP ${res.status}`);
+      return data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "";
+    }
+
+    function openCabin() {
+      const has = cabin.batches.length > 0;
+      openModal("📚 200万字小说文风提炼舱（官方 API 一键全自动 / 零 API 网页接力）", `
+        <div class="card">
+          <div class="card-head">
+            <strong>第 1 步：选择本地 200 万字小说（.txt，纯浏览器本地极速分析）</strong>
+            <label class="btn btn-sm btn-primary" style="cursor:pointer;">选择小说 .txt<input id="c-file" type="file" accept=".txt,.md" class="hidden" /></label>
+          </div>
+          ${has ? `<div class="kv"><strong>已载入：《${esc(cabin.name)}》</strong>（${cabin.chars.toLocaleString()} 汉字 · ${cabin.chCount} 章）</div><div class="kv">${esc(cabin.drift)}</div><div class="kv">自动抽取原著防串戏黑名单（${cabin.blocked.length}个）：${esc(cabin.blocked.slice(0, 14).join("、"))}…</div>`
+          : `<div class="kv">自动识别 UTF-8 / GB18030 / GBK，本地 1 秒完成 200 万字量化、成熟期演变诊断与 4 批切片，不上传原书。</div>`}
+        </div>
+        ${has ? `
+          <div class="card" style="border-color:var(--accent);">
+            <strong style="font-size:13px;">🚀 路线 A：官方免费 Gemini API 一键全自动跑完（免手动复制粘贴）</strong>
+            <div class="kv">在 Google AI Studio 免费申请 API Key（或领取 Pro 每月 $10 额度），Key 仅存本地浏览器直连 Google 官方接口。</div>
+            <div style="display:flex;gap:6px;margin-top:8px;">
+              <input class="input" id="c-key" type="password" value="${esc(cabin.apiKey)}" placeholder="AIza...（粘贴你的 Gemini API Key）" />
+              <button class="btn btn-primary" id="c-auto" type="button" ${cabin.running ? "disabled" : ""}>${cabin.running ? "提炼中…" : "一键全自动提炼"}</button>
+            </div>
+            ${cabin.progress ? `<div class="kv" style="color:var(--jade);font-weight:600;margin-top:6px;">${esc(cabin.progress)}</div>` : ""}
+          </div>
+          <div class="card">
+            <strong style="font-size:13px;">🧩 路线 B：零 API Key · 网页版 Gemini 极速接力（4 次复制/下载）</strong>
+            ${cabin.batches.map((b, i) => {
+              const exN = extractJson(cabin.replies[i] || "")?.exemplars?.length || 0;
+              return `<div style="border:1px solid var(--border-hairline);border-radius:8px;padding:8px;margin-top:8px;background:var(--bg-canvas);">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <strong>第 ${b.id}/${cabin.batches.length} 批（${b.chars}字） ${exN ? `<span class="tag tag-jade">✅ 已解析 ${exN} 组</span>` : ""}</strong>
+                  <div style="display:flex;gap:5px;"><button class="btn btn-sm" data-ccp="${i}" type="button">📋 复制</button><button class="btn btn-sm" data-cdl="${i}" type="button">⬇️ 下载 ${b.file}</button></div>
+                </div>
+                <textarea class="input" data-crep="${i}" rows="2" style="margin-top:6px;font-family:var(--font-mono);" placeholder="将 Gemini 对第 ${b.id} 批的 JSON 回复粘贴到这里…">${esc(cabin.replies[i] || "")}</textarea>
+              </div>`;
+            }).join("")}
+            <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border-hairline);">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+                <strong>第 2 步：合成《文风圣经》</strong>
+                <div style="display:flex;gap:5px;"><button class="btn btn-sm" id="c-red-cp" type="button">生成并复制 Reduce</button><button class="btn btn-sm" id="c-red-dl" type="button">⬇️ 下载 Reduce</button></div>
+              </div>
+              <textarea class="input" id="c-red-rep" rows="3" placeholder="将 Gemini 最终生成的六维《文风圣经》粘贴到这里…">${esc(cabin.redReply || "")}</textarea>
+              <div style="display:flex;justify-content:flex-end;margin-top:8px;"><button class="btn btn-primary" id="c-apply" type="button">✅ 写入工作台并生成 Gems 包</button></div>
+            </div>
+          </div>` : ""}
+      `, body => {
+        $("c-file").onchange = async e => {
+          const f = e.target.files?.[0]; if (!f) return;
+          const buf = await f.arrayBuffer();
+          let txt = new TextDecoder("utf-8", { fatal: false }).decode(buf);
+          if ((txt.match(/\uFFFD/g) || []).length > 20) { try { txt = new TextDecoder("gb18030").decode(buf); } catch {} }
+          sliceNovel(txt, f.name);
+          toast(`✅ 已扫描《${cabin.name}》(${cabin.chars.toLocaleString()}字) 并切出 ${cabin.batches.length} 批`);
+          openCabin();
+        };
+        if (!has) return;
+        body.querySelectorAll("[data-ccp]").forEach(b => b.onclick = () => copy(cabin.batches[Number(b.dataset.ccp)].prompt, "✅ 本批 Prompt 已复制"));
+        body.querySelectorAll("[data-cdl]").forEach(b => b.onclick = () => { const bt = cabin.batches[Number(b.dataset.cdl)]; dlFile(bt.file, bt.prompt); toast(`✅ 已下载 ${bt.file}`); });
+        body.querySelectorAll("[data-crep]").forEach(t => t.oninput = e => { cabin.replies[Number(t.dataset.crep)] = e.target.value; });
+        $("c-red-rep").oninput = e => { cabin.redReply = e.target.value; };
+        $("c-red-cp").onclick = () => { buildReduce(); copy(cabin.redPrompt, "✅ Reduce Prompt 已复制"); };
+        $("c-red-dl").onclick = () => { buildReduce(); dlFile("reduce_prompt_ready.md", cabin.redPrompt); };
+        const apply = () => {
+          const { exs } = buildReduce();
+          if (exs.length) db.stylePack.exemplars = exs;
+          if (cabin.redReply.trim()) db.stylePack.bible = cabin.redReply.trim();
+          const m = cabin.metrics || db.stylePack.metrics;
+          db.stylePack.gemInst = `你是「${db.stylePack.styleName}」专属小说执笔引擎。\n1. 严格遵循句均 ${m.avgSent} 字、短句 ${Math.round(m.shortRatio * 100)}%、对话 ${Math.round(m.dialogueRatio * 100)}%、段均 ${m.avgPara} 字的节奏。\n2. 严禁出现原著专名（${cabin.blocked.slice(0, 25).join("、")}），严禁大模型 AI 套话。\n3. 严格按出场人物立场与认知盲区撰写对话。`;
+          save(); renderHeader(); closeModal(); toast(`✅ 已载入「${db.stylePack.styleName}」`);
+        };
+        $("c-apply").onclick = apply;
+        $("c-auto").onclick = async () => {
+          const k = $("c-key").value.trim(); if (!k) return toast("请先填入 Gemini API Key");
+          cabin.apiKey = k; try { localStorage.setItem("sf_gemini_api_key", k); } catch {}
+          cabin.running = true;
+          try {
+            for (let i = 0; i < cabin.batches.length; i++) {
+              cabin.progress = `⏳ 正在调 Gemini 2.5 Flash 提炼第 ${i + 1}/${cabin.batches.length} 批…`; openCabin();
+              cabin.replies[i] = await callGemini(k, "gemini-2.5-flash", cabin.batches[i].prompt);
+            }
+            buildReduce();
+            cabin.progress = "⏳ 正在调 Gemini 2.5 Pro 合成六维《文风圣经》…"; openCabin();
+            cabin.redReply = await callGemini(k, "gemini-2.5-pro", cabin.redPrompt);
+            cabin.running = false; cabin.progress = "✅ 全自动提炼完成！";
+            apply();
+          } catch (err) {
+            cabin.running = false; cabin.progress = `❌ 调用失败：${err.message}`; openCabin();
+          }
+        };
+      });
+    }
+
+    /* --- Offline Preflight Check --- */
+    function runCheck(text) {
+      const issues = [], sents = text.split(/[。！？!?\n]+/).map(s => s.trim()).filter(Boolean);
+      for (const c of db.wiki.characters) {
+        const ns = [c.name, ...(c.aliases || [])];
+        if (c.status === "死亡") for (const s of sents) if (ns.some(n => s.includes(n)) && /(说道|冷声|笑道|转身|拔剑|开口)/.test(s)) issues.push({ sev: "high", cat: "死亡诈尸", title: `已死亡角色「${c.name}」疑似活人出场`, tip: "回忆场景请加注时空提示" });
+        if (c.injuries?.length) {
+          const ij = c.injuries.join(" ");
+          for (const s of sents) {
+            if (!ns.some(n => s.includes(n))) continue;
+            if (ij.includes("右手") && /右手(?:拔剑|挥|握|举|出拳|发力|用力|轻松)/.test(s)) issues.push({ sev: "high", cat: "伤势冲突", title: `「${c.name}」设定「${ij}」却右手发力`, tip: "改为左手动作或先交代痊愈" });
+            if (ij.includes("左手") && /左手(?:拔剑|挥|握|举|出拳|发力|用力|轻松)/.test(s)) issues.push({ sev: "high", cat: "伤势冲突", title: `「${c.name}」设定「${ij}」却左手发力`, tip: "改为右手动作" });
+          }
+        }
+      }
+      for (const it of db.wiki.items) if (it.qty <= 0 || it.status === "已消耗") for (const s of sents) if (s.includes(it.name) && /(祭出|激发|捏碎|掏出|动用|使用|点燃)/.test(s)) issues.push({ sev: "high", cat: "耗尽道具", title: `已消耗道具「${it.name}」再次被使用`, tip: "请删除误用或补充获取情节" });
+      const hLocs = db.wiki.locations.filter(l => text.includes(l.name));
+      if (hLocs.length >= 2 && !/(次日|翌日|三日后|数日后|半月后|昼夜兼程)/.test(text)) {
+        for (const a of hLocs) for (const b of hLocs) if (a.name < b.name && a.travel?.[b.name] >= 12) issues.push({ sev: "warn", cat: "地理闪现", title: `「${a.name}」与「${b.name}」同章出现（需${a.travel[b.name]}小时）`, tip: "请补足跨天赶路过渡" });
+      }
+      const leaks = (db.stylePack.blocked || []).filter(w => text.includes(w));
+      const cRules = [["一丝不易察觉",/(?:闪过|掠过|浮现)一丝(?:不易察觉|冰冷)?/g],["空气仿佛凝固",/(?:空气|时间)[仿似]?佛?(?:凝固|静止)/g],["嘴角微微上扬",/嘴角(?:微微)?(?:上扬|勾起一抹)/g],["命运的齿轮开始转动",/命运的齿轮(?:悄然)?开始转动/g],["深吸一口气",/深吸了?一口气/g],["惊涛骇浪/五味杂陈",/惊涛骇浪|五味杂陈|百感交集/g]];
+      const cliches = []; for (const [nm, re] of cRules) { const m = text.match(re); if (m) cliches.push({ name: nm, count: m.length }); }
+      const comp = []; for (const [cat, re, tip] of [["血腥暴力",/脑浆迸裂|肠穿肚烂|开膛破肚|碎尸万段/g,"改为克制留白"],["低俗擦边",/衣衫尽褪|赤身裸体缠绵/g,"改为拉灯转场"],["违禁粗口",/操你妈|草泥马|傻逼/g,"替换为网文通用情绪词"]]) { const m = text.match(re); if (m) comp.push({ cat, word: m[0], tip }); }
+
+      const ps = text.split("\n").map(p => p.trim()).filter(Boolean), total = cjk(text), clean = ps.join("\n");
+      const bsz = clean.length >= 1500 ? 300 : Math.max(45, Math.floor(clean.length / 6)), curve = [];
+      for (let i = 0; i < clean.length; i += bsz) {
+        const ch = clean.slice(i, i + bsz), l = cjk(ch) || 1;
+        const d = (ch.match(/“[^”]*”|"[^"]*"/g) || []).reduce((a, s) => a + cjk(s), 0) / l;
+        const h = (ch.match(/[！？!?]|冷笑|怒|杀|血|逼问|反问|威胁|交易/g) || []).length;
+        curve.push(Math.min(100, Math.round(d * 48 + h * 11)));
+      }
+      const rScore = Math.max(20, Math.min(50, Math.round(50 - Math.abs((ps.length ? total / ps.length : 0) - db.stylePack.metrics.avgPara) * 0.25 - ps.filter(p => cjk(p) > 140).length * 4)));
+      const bScore = Math.max(0, 25 - leaks.length * 9), aScore = Math.max(0, 25 - cliches.reduce((a, c) => a + c.count * 4, 0));
+      return { overall: rScore + bScore + aScore, rScore, bScore, aScore, issues, leaks, cliches, comp, curve };
+    }
+
+    /* --- Renders --- */
+    function renderHeader() {
+      $("book-title").textContent = db.title;
+      $("style-pill").textContent = `文风：${db.stylePack.styleName}`;
+      const b = $("pending-badge");
+      if (db.pending.length) { b.textContent = String(db.pending.length); b.classList.remove("hidden"); } else b.classList.add("hidden");
+    }
+
+    function renderLeft() {
+      document.querySelectorAll("[data-ltab]").forEach(b => b.classList.toggle("active", b.dataset.ltab === ui.ltab));
+      const host = $("left-body");
+      if (ui.ltab === "outline") {
+        const nums = Object.keys(db.chapters).map(Number).sort((a, b) => a - b);
+        host.innerHTML = `
+          <div class="sec-title"><span>第一层 · 总纲与卖点</span></div>
+          <div class="card"><div class="kv"><strong>金手指：</strong>${esc(db.outline.goldenFinger)}</div><div class="kv"><strong>爽点循环：</strong>${esc(db.outline.dopamineLoop)}</div><div class="kv"><strong>主线：</strong>${esc(db.outline.mainGoal)}</div></div>
+          <div class="sec-title"><span>第二层 · 分卷规划</span></div>
+          ${db.outline.volumes.map(v => `<div class="card"><div class="card-head"><strong>第${v.num}卷 · ${esc(v.title)}</strong><span style="font-size:11px;color:var(--ink-muted);">第${v.start}-${v.end}章</span></div><div class="kv">${esc(v.arc)}</div></div>`).join("")}
+          <div class="sec-title"><span>第三层 · 章节与 Scene 细纲</span><button class="btn btn-sm btn-ghost" id="btn-add-ch" type="button">+ 新章</button></div>
+          ${nums.map(n => {
+            const c = db.chapters[n], scs = db.outline.scenes[n] || [];
+            const tag = c.branchSet ? (c.branchSet.selected ? `<span class="tag tag-jade">分支${esc(c.branchSet.selected)}</span>` : `<span class="tag tag-amber">待选分支</span>`) : "";
+            return `<button class="ch-row ${n === ui.ch ? "active" : ""}" data-ch="${n}" type="button"><span>${esc(c.title)}</span><span style="display:flex;gap:5px;align-items:center;font-size:11px;color:var(--ink-muted);">${tag}${cjk(c.text)}字</span></button>
+              ${scs.length ? `<div class="scene-list">${scs.map(s => `<button class="scene-btn ${ui.scene?.id === s.id && n === ui.ch ? "active" : ""}" data-sc="${n}:${s.id}" type="button"><span>${s.id} ${esc(s.title)}</span><span>${s.words}字</span></button>`).join("")}</div>` : ""}`;
+          }).join("")}`;
+        host.querySelectorAll("[data-ch]").forEach(b => b.onclick = () => selectCh(Number(b.dataset.ch)));
+        host.querySelectorAll("[data-sc]").forEach(b => b.onclick = () => {
+          const [n, sid] = b.dataset.sc.split(":"); selectCh(Number(n));
+          const s = (db.outline.scenes[Number(n)] || []).find(x => x.id === sid);
+          if (s) { ui.scene = s; $("scene-title").textContent = `[${s.id}] ${s.title}（约 ${s.words} 字）`; $("scene-meta").textContent = `地点：${s.loc} | 人物：${s.chars.join("、")} | 冲突：${s.conflict}`; $("scene-bar").classList.remove("hidden"); renderLeft(); }
+        });
+        $("btn-add-ch").onclick = () => { const n = Math.max(...nums) + 1; db.chapters[n] = { title: `第${n}章 新章节`, text: "", snapshots: [], branchSet: null }; save(); selectCh(n); toast(`已新建第 ${n} 章`); };
+        return;
+      }
+      if (ui.ltab === "hooks") {
+        host.innerHTML = `<form class="card" id="f-hk"><strong style="font-size:12.5px;">埋新伏笔</strong><input class="input" id="hk-s" required placeholder="伏笔摘要…" style="margin-top:6px;" /><input class="input" id="hk-p" type="number" placeholder="计划回收章" style="margin-top:6px;" /><button class="btn btn-sm btn-primary" style="width:100%;justify-content:center;margin-top:6px;" type="submit">+ 记入伏笔板</button></form>
+          ${db.outline.hooks.map(h => `<div class="card"><div class="card-head"><strong>${h.id} · 第${h.planted}章</strong><span class="tag ${h.status === "paid_off" ? "tag-jade" : "tag-amber"}">${h.status === "paid_off" ? "已回收" : `计划第${h.payoff || "?"}章`}</span></div><div class="kv">${esc(h.summary)}</div>${h.status === "open" ? `<button class="btn btn-sm" data-rhk="${h.id}" style="margin-top:6px;" type="button">✓ 标记回收</button>` : ""}</div>`).join("")}`;
+        $("f-hk").onsubmit = e => { e.preventDefault(); db.outline.hooks.push({ id: `HK-00${db.outline.hooks.length + 1}`, planted: ui.ch, payoff: Number($("hk-p").value) || null, status: "open", summary: $("hk-s").value.trim() }); save(); renderLeft(); toast("✅ 已记录伏笔"); };
+        host.querySelectorAll("[data-rhk]").forEach(b => b.onclick = () => { const h = db.outline.hooks.find(x => x.id === b.dataset.rhk); if (h) h.status = "paid_off"; save(); renderLeft(); });
+        return;
+      }
+      if (ui.ltab === "timeline") {
+        host.innerHTML = `<form class="card" id="f-tl"><strong>双线时间轴</strong><input class="input" id="tl-t" required placeholder="剧情内时间" style="margin-top:6px;" /><input class="input" id="tl-l" required placeholder="地点" style="margin-top:6px;" /><input class="input" id="tl-e" required placeholder="核心事件" style="margin-top:6px;" /><button class="btn btn-sm btn-primary" style="width:100%;justify-content:center;margin-top:6px;" type="submit">+ 绑定第${ui.ch}章</button></form>
+          ${db.outline.timeline.map(t => `<div class="card"><div class="card-head"><span class="tag tag-jade">第${t.ch}章</span><span style="font-size:11.5px;color:var(--ink-muted);">${esc(t.time)}</span></div><div class="kv"><strong>地点：</strong>${esc(t.loc)}</div><div class="kv">${esc(t.event)}</div></div>`).join("")}`;
+        $("f-tl").onsubmit = e => { e.preventDefault(); db.outline.timeline.push({ ch: ui.ch, time: $("tl-t").value.trim(), loc: $("tl-l").value.trim(), event: $("tl-e").value.trim() }); save(); renderLeft(); toast("✅ 已登记时间轴"); };
+        return;
+      }
+      host.innerHTML = `<div class="card"><strong>离线起名箱（点击复制）</strong><div style="display:flex;gap:6px;margin:7px 0;"><select class="input" id="nc"><option value="person">人名</option><option value="faction">宗门/势力</option><option value="skill">功法</option></select><select class="input" id="ns"><option value="xianxia">仙侠</option><option value="urban">都市</option><option value="scifi">科幻</option></select></div><button class="btn btn-sm btn-primary" id="btn-rn" style="width:100%;justify-content:center;" type="button">🎲 批量生成</button><div class="chips">${ui.names.map(n => `<button class="chip" data-cp="${esc(n)}" type="button">${esc(n)}</button>`).join("")}</div></div>
+        <div class="card"><strong>吸睛标题备选</strong><input class="input" id="tk" value="供暖暗账" style="margin:7px 0;" /><button class="btn btn-sm btn-primary" id="btn-rt" style="width:100%;justify-content:center;" type="button">🎯 生成标题</button><div style="margin-top:6px;">${ui.titles.map(t => `<button class="scene-btn" data-ut="${esc(t)}" type="button">${esc(t)}</button>`).join("")}</div></div>`;
+      const pl = { xianxia: { s:["沈","陆","顾","谢","萧","楚","苏","白"], g1:["清","玄","孤","景","墨","寒","霜"], g2:["舟","辞","渊","鸿","澜","雪","安"], fp:["太虚","青霜","九霄","听雪","归墟"], fs:["宗","剑阁","仙宫","书院"], sp:["太初","九劫","寒江","无相","惊蛰"], ss:["剑诀","刀意","掌印","杀阵"] }, urban: { s:["陈","林","周","许","沈","陆","顾"], g1:["默","岚","知","明","远","安","泽"], g2:["言","川","舟","然","恒","宁","白"], fp:["盛世","启明","星环","华鼎","天枢"], fs:["资本","集团","律所","投行"], sp:["精准","逆向","穿透式","降维"], ss:["做空","审计术","谈判术"] }, scifi: { s:["陆","陈","秦","林","苏","白","严"], g1:["零","烬","霜","星","曜","穹","熵"], g2:["河","火","影","域","核","潮","刃"], fp:["霜穹","深空","曙光","黑曜","方舟"], fs:["议会","联合体","观测站","审计署"], sp:["量子","引力","脉冲","零度"], ss:["过载","护盾","热熔斩"] } };
+      const pk = a => a[Math.floor(Math.random() * a.length)];
+      $("btn-rn").onclick = () => { const p = pl[$("ns").value], c = $("nc").value; ui.names = [...new Set(Array.from({ length: 8 }, () => c === "person" ? pk(p.s) + pk(p.g1) + pk(p.g2) : c === "faction" ? pk(p.fp) + pk(p.fs) : pk(p.sp) + pk(p.ss)))]; renderLeft(); };
+      $("btn-rt").onclick = () => { const k = $("tk").value.trim() || "暗局"; ui.titles = [`第${ui.ch}章 ${k}`, `第${ui.ch}章 账对不上了！${k}背后的真相`, `第${ui.ch}章 深夜${k}，谁才是猎物`, `第${ui.ch}章 别急，${k}才刚刚开始`]; renderLeft(); };
+      host.querySelectorAll("[data-cp]").forEach(b => b.onclick = () => copy(b.dataset.cp, `已复制「${b.dataset.cp}」`));
+      host.querySelectorAll("[data-ut]").forEach(b => b.onclick = () => { $("ch-title").value = b.dataset.ut; db.chapters[ui.ch].title = b.dataset.ut; save(); renderLeft(); toast("已套用标题"); });
+    }
+
+    function renderBranches() {
+      const bs = db.chapters[ui.ch].branchSet, dr = $("branch-drawer");
+      if (!bs) { $("branch-ribbon-text").innerHTML = `<span class="tag">第 ${ui.ch} 章</span><span style="color:var(--ink-secondary);">点左侧「第2章」立即体验 3 分支并排挑选，或点击右侧生成本章 3 分支 Prompt</span>`; $("btn-toggle-branches").textContent = "分支说明"; dr.classList.add("hidden"); return; }
+      if (bs.selected) {
+        const ch = bs.branches.find(x => x.id === bs.selected);
+        $("branch-ribbon-text").innerHTML = `<span class="tag tag-jade">已锁定分支 ${bs.selected}</span><strong>${esc(ch?.title || "")}</strong>`;
+        $("btn-toggle-branches").textContent = dr.classList.contains("hidden") ? "查看/切换分支" : "收起分支";
+      } else {
+        $("branch-ribbon-text").innerHTML = `<span class="tag tag-amber">⏳ 写前待拍板</span><span>第 ${ui.ch} 章有 <strong>3 条走向分支</strong> 待挑选</span>`;
+        dr.classList.remove("hidden"); $("btn-toggle-branches").textContent = "收起分支";
+      }
+      $("branch-custom").value = bs.custom || "";
+      $("branch-grid").innerHTML = bs.branches.map(b => {
+        const s = (ui.pickOpt || bs.selected) === b.id;
+        return `<article class="branch-card ${s ? "selected" : ""}" data-opt="${b.id}"><div style="display:flex;gap:8px;align-items:center;"><span class="branch-letter">${b.id}</span><strong style="font-size:13px;">${esc(b.title)}</strong></div><div class="kv"><strong>冲突：</strong>${esc(b.conflict)}</div><div class="kv"><strong>立场：</strong>${esc(b.stance)}</div><ol style="margin:0;padding-left:16px;font-size:12px;">${b.beats.map(x => `<li>${esc(x)}</li>`).join("")}</ol><div style="margin-top:auto;padding-top:6px;border-top:1px dashed var(--border-hairline);font-size:11.5px;color:var(--ink-secondary);"><div>代价：${esc(b.cost)}</div><div>影响：${esc(b.ripple)}</div></div></article>`;
+      }).join("");
+      $("branch-grid").querySelectorAll("[data-opt]").forEach(c => c.onclick = () => { ui.pickOpt = c.dataset.opt; renderBranches(); });
+    }
+
+    function renderCast() {
+      const r = recalled($("editor").value);
+      $("cast-strip").innerHTML = r.chars.length ? `<span>已激活立场卡：</span>` + r.chars.map(c => `<span class="cast-chip ${c.injuries?.length ? "injured" : ""}" title="立场：${esc(c.stance)}">${esc(c.name)}${c.injuries?.length ? ` (${esc(c.injuries[0])})` : ""}</span>`).join("") : `<span>本章立场卡：</span><span>正文中提及 Wiki 角色名自动激活立场与认知盲区</span>`;
+    }
+
+    function updateStats() {
+      const t = $("editor").value, n = cjk(t), ps = t.split("\n").map(p => p.trim()).filter(Boolean);
+      const dial = (t.match(/“[^”]*”|"[^"]*"/g) || []).reduce((a, s) => a + cjk(s), 0);
+      $("st-words").textContent = `纯汉字：${n}`;
+      $("st-para").textContent = `段均：${ps.length ? Math.round(n / ps.length) : 0} 字`;
+      $("st-dial").textContent = `对话占比：${n ? Math.round(dial / n * 100) : 0}%`;
+    }
+
+    function renderRight() {
+      document.querySelectorAll("[data-rtab]").forEach(b => b.classList.toggle("active", b.dataset.rtab === ui.rtab));
+      const host = $("right-body");
+      if (ui.rtab === "wiki") {
+        const r = recalled($("editor").value), f = ui.wfilter;
+        const cc = c => `<div class="card"><div class="card-head"><span class="card-name">${esc(c.name)}</span><span class="tag ${c.injuries?.length || c.status === "死亡" ? "tag-danger" : "tag-jade"}">${esc(c.status)} · ${esc(c.tier)}</span></div>${c.injuries?.length ? `<div style="margin-bottom:4px;"><span class="tag tag-danger">伤势：${esc(c.injuries.join("、"))}</span></div>` : ""}<div class="kv"><strong>立场：</strong>${esc(c.stance)}</div><div class="kv"><strong>腔调：</strong>${esc(c.speech)}「${esc(c.catchphrase || "")}」</div>${c.blindspots?.length ? `<div class="blind-box"><strong>⚠ 认知盲区：</strong>${esc(c.blindspots.join("；"))}</div>` : ""}</div>`;
+        const ci = i => `<div class="card"><div class="card-head"><span class="card-name">${esc(i.name)}</span><span class="tag ${i.qty <= 0 ? "tag-danger" : "tag-jade"}">${esc(i.status)} ×${i.qty}</span></div><div class="kv">归属：${esc(i.owner)} | ${esc(i.effect)}</div></div>`;
+        const cl = l => `<div class="card"><div class="card-head"><span class="card-name">${esc(l.name)}</span><span class="tag">${esc(l.region)}</span></div><div class="kv">${esc(l.desc)}</div><div class="kv"><strong>耗时：</strong>${Object.entries(l.travel || {}).map(([k, v]) => `→${k} ${v}小时`).join("；")}</div></div>`;
+        let cards = f === "recalled" ? r.chars.map(cc).join("") + r.items.map(ci).join("") + r.locs.map(cl).join("") : f === "chars" ? db.wiki.characters.map(cc).join("") : f === "items" ? db.wiki.items.map(ci).join("") : db.wiki.locations.map(cl).join("");
+        const addF = ui.showAddC ? `<form class="card" id="f-ac"><input class="input" id="ac-n" required placeholder="角色名" /><input class="input" id="ac-s" placeholder="核心立场" style="margin-top:5px;" /><input class="input" id="ac-i" placeholder="伤势（如：右手骨折）" style="margin-top:5px;" /><input class="input" id="ac-b" placeholder="认知盲区" style="margin-top:5px;" /><div style="display:flex;gap:6px;margin-top:6px;"><button class="btn btn-sm btn-primary" type="submit">保存</button><button class="btn btn-sm btn-ghost" id="ac-x" type="button">取消</button></div></form>` : "";
+        host.innerHTML = `<div class="sec-title"><span>结构化防吃书底座</span><button class="btn btn-sm" id="btn-ac" type="button">+ 新增角色卡</button></div>${addF}<div class="pills">${[["recalled",`按需召回(${r.chars.length+r.items.length+r.locs.length})`],["chars","角色"],["items","道具"],["locs","地理耗时"]].map(([k,l])=>`<button class="fpill ${f===k?"active":""}" data-wf="${k}" type="button">${l}</button>`).join("")}</div>${cards || '<div class="card" style="color:var(--ink-secondary);">当前正文未提及 Wiki 词条，可切换「角色/道具/地理耗时」查看全库。</div>'}`;
+        host.querySelectorAll("[data-wf]").forEach(b => b.onclick = () => { ui.wfilter = b.dataset.wf; renderRight(); });
+        $("btn-ac").onclick = () => { ui.showAddC = !ui.showAddC; renderRight(); };
+        if (ui.showAddC) { $("ac-x").onclick = () => { ui.showAddC = false; renderRight(); }; $("f-ac").onsubmit = e => { e.preventDefault(); db.wiki.characters.push({ name: $("ac-n").value.trim(), aliases: [], tier: "常规", status: $("ac-i").value.trim() ? "受伤" : "存活", injuries: $("ac-i").value.trim() ? [$("ac-i").value.trim()] : [], loc: "未知", stance: $("ac-s").value.trim(), speech: "", catchphrase: "", blindspots: $("ac-b").value.trim() ? [$("ac-b").value.trim()] : [] }); ui.showAddC = false; save(); renderRight(); renderCast(); toast("✅ 已新增角色卡"); }; }
+        return;
+      }
+      if (ui.rtab === "pending") {
+        host.innerHTML = `<div class="sec-title"><span>动态状态变更待确认</span>${db.pending.length ? `<button class="btn btn-sm btn-primary" id="cf-all" type="button">一键全部确认</button>` : ""}</div>${db.pending.length ? db.pending.map(p => `<div class="card"><div class="card-head"><strong>${esc(p.target)}</strong><span class="tag tag-amber">第${p.ch}章</span></div><div class="kv">${esc(p.summary)}</div><div style="display:flex;gap:6px;margin-top:8px;"><button class="btn btn-sm btn-jade" data-acc="${p.id}" type="button">✓ 确认写入设定库</button><button class="btn btn-sm btn-ghost" data-rej="${p.id}" type="button">✕ 忽略</button></div></div>`).join("") : `<div class="card" style="color:var(--ink-secondary);">✅ 暂无待确认变更。</div>`}`;
+        const acc = id => { const it = db.pending.find(x => x.id === id); if (it?.newStance) { const c = db.wiki.characters.find(x => x.name === it.target); if (c) c.stance = it.newStance; } db.pending = db.pending.filter(x => x.id !== id); };
+        if ($("cf-all")) $("cf-all").onclick = () => { db.pending.map(x => x.id).forEach(acc); save(); renderHeader(); renderRight(); toast("✅ 已全部确认写入"); };
+        host.querySelectorAll("[data-acc]").forEach(b => b.onclick = () => { acc(b.dataset.acc); save(); renderHeader(); renderRight(); toast("✅ 已写入设定库"); });
+        host.querySelectorAll("[data-rej]").forEach(b => b.onclick = () => { db.pending = db.pending.filter(x => x.id !== b.dataset.rej); save(); renderHeader(); renderRight(); });
+        return;
+      }
+      const r = ui.check;
+      host.innerHTML = `<div style="display:flex;gap:6px;margin-bottom:10px;"><select class="input" id="ck-p" style="width:110px;"><option value="fanqie">番茄合规</option><option value="qidian">起点合规</option><option value="jjwxc">晋江合规</option></select><button class="btn btn-sm btn-primary" id="btn-ck" style="flex:1;justify-content:center;" type="button">运行交稿前全项体检</button></div>
+        ${r ? `<div class="card"><div class="card-head"><span>文风还原综合分</span><strong style="font-family:var(--font-serif);font-size:26px;color:${r.overall >= 80 && !r.leaks.length && !r.issues.length ? "var(--jade)" : "var(--danger)"};">${r.overall}<small style="font-size:12px;font-weight:400;">/100</small></strong></div><div class="kv">节奏 ${r.rScore}/50 · 防串戏 ${r.bScore}/25 · 去AI味 ${r.aScore}/25</div><div class="spark">${r.curve.map(v => `<div class="spark-bar ${v < 15 ? "dry" : ""}" style="height:${Math.max(15, v)}%;" title="张力 ${v}"></div>`).join("")}</div><button class="btn btn-sm btn-primary" id="btn-rev" style="width:100%;justify-content:center;margin-top:8px;" type="button">生成精准修稿 Prompt</button></div>
+        ${r.issues.length ? r.issues.map(i => `<div class="issue-card ${i.sev === "warn" ? "warn" : ""}"><strong>[${i.cat}] ${esc(i.title)}</strong><div style="color:var(--ink-secondary);margin-top:2px;">${esc(i.tip)}</div></div>`).join("") : `<div class="card" style="color:var(--jade);">✅ 一致性穿帮扫描通过（无伤势冲突/诈尸/道具耗尽/地理闪现）</div>`}
+        ${r.leaks.map(l => `<div class="issue-card"><strong>[原著串戏] 命中禁词「${esc(l)}」</strong></div>`).join("")}
+        ${r.cliches.map(c => `<div class="issue-card warn"><strong>[AI套话] ${esc(c.name)} (${c.count}次)</strong></div>`).join("")}
+        ${r.comp.length ? r.comp.map(c => `<div class="issue-card warn"><strong>[合规·${c.cat}] 命中「${esc(c.word)}」</strong><div>建议：${esc(c.tip)}</div></div>`).join("") : `<div class="card" style="color:var(--jade);">✅ 平台敏感词合规通过</div>`}` : `<div class="card" style="color:var(--ink-secondary);">试着在正文加一句「陈默右手拔剑，嘴角微微上扬，空气仿佛凝固了。」再点上方体检，立即看到伤势冲突与 AI 味拦截！</div>`}`;
+      $("btn-ck").onclick = doCheck;
+      if ($("btn-rev")) $("btn-rev").onclick = () => {
+        const items = [...r.issues.map(i => `- [${i.cat}] ${i.title} → ${i.tip}`), ...r.leaks.map(l => `- [防串戏] 清除「${l}」`), ...r.cliches.map(c => `- [去AI味] 改写「${c.name}」`)].join("\n") || "- 无硬伤，仅做语流打磨";
+        openPromptModal({ title: "精准修稿 Prompt", desc: "复制回喂 Gemini 执行外科手术式精修：", prompt: `# 精准修稿（当前 ${r.overall}/100）\n\n## 问题清单\n${items}\n\n## 原文\n${$("editor").value}` });
+      };
+    }
+
+    function doCheck() { ui.rtab = "check"; ui.check = runCheck($("editor").value); renderRight(); toast(`✅ 体检完成：${ui.check.overall}/100`); }
+    function selectCh(n) { ui.ch = n; ui.scene = null; ui.pickOpt = db.chapters[n]?.branchSet?.selected || ""; $("scene-bar").classList.add("hidden"); $("ch-title").value = db.chapters[n].title; $("editor").value = db.chapters[n].text; updateStats(); renderBranches(); renderCast(); renderLeft(); renderRight(); }
+
+    /* --- Events --- */
+    document.querySelectorAll("[data-ltab]").forEach(b => b.onclick = () => { ui.ltab = b.dataset.ltab; renderLeft(); });
+    document.querySelectorAll("[data-rtab]").forEach(b => b.onclick = () => { ui.rtab = b.dataset.rtab; renderRight(); });
+    $("btn-theme").onclick = () => { const d = document.documentElement.getAttribute("data-theme") === "dark"; document.documentElement.setAttribute("data-theme", d ? "light" : "dark"); $("btn-theme").textContent = d ? "夜色" : "宣纸"; };
+    $("btn-modal-close").onclick = closeModal;
+    $("modal").onclick = e => { if (e.target === $("modal")) closeModal(); };
+    $("btn-extract-cabin").onclick = openCabin;
+    $("ch-title").oninput = e => { db.chapters[ui.ch].title = e.target.value; save(); renderLeft(); };
+    const ed = $("editor");
+    ed.oninput = () => { db.chapters[ui.ch].text = ed.value; save(); updateStats(); renderCast(); };
+
+    const checkSel = ev => {
+      const s = ed.selectionStart, e = ed.selectionEnd, txt = ed.value.slice(s, e).trim();
+      if (txt.length < 4) { ui.sel = null; $("popover").classList.add("hidden"); return; }
+      ui.sel = { s, e, txt }; const pop = $("popover"); pop.classList.remove("hidden");
+      const r = ed.getBoundingClientRect();
+      pop.style.left = `${Math.max(12, Math.min(window.innerWidth - 380, (ev?.clientX || r.left + r.width / 2) - 160))}px`;
+      pop.style.top = `${Math.max(58, Math.min(window.innerHeight - 60, (ev?.clientY || r.top + 60) - 48))}px`;
+    };
+    ed.addEventListener("mouseup", checkSel);
+    ed.addEventListener("keyup", e => { if (e.shiftKey) checkSel(); });
+    document.addEventListener("mousedown", e => { if (!$("popover").contains(e.target) && e.target !== ed) $("popover").classList.add("hidden"); });
+
+    const runSc = type => {
+      if (!ui.sel) return; const emo = $("pop-emo").selectedOptions[0].text;
+      const ps = { expand: `# 划词扩写（500字高画面感）\n扩写下方片段，补足动作往来、环境反馈与旁观者反应，手机短段排版：\n\n${ui.sel.txt}`, deai: `# 划词去 AI 味润色\n剔除「嘴角微微上扬」「闪过一丝不易察觉」「命运的齿轮开始转动」「空气仿佛凝固」「深吸一口气」：\n\n${ui.sel.txt}`, amp: `# 划词情绪放大（${emo}）\n保留剧情不变，将张力拉满至【${emo}】：\n\n${ui.sel.txt}` };
+      openPromptModal({ title: type === "expand" ? "✨ 划词扩写" : type === "deai" ? "🧹 划词去 AI 味" : `🔥 情绪放大（${emo}）`, desc: "发给 Gemini 后粘回下方原地替换：", prompt: ps[type], replace: true });
+    };
+    $("pop-expand").onclick = () => runSc("expand");
+    $("pop-deai").onclick = () => runSc("deai");
+    $("pop-amp").onclick = () => runSc("amp");
+    $("pop-var").onclick = () => {
+      if (!ui.sel) return;
+      openModal("🔀 段落 3 版对比挑 1 版", `<textarea id="v1" class="codebox" style="min-height:80px;font-family:var(--font-serif);">${esc(ui.sel.txt)}</textarea><textarea id="v2" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="粘贴 V2…"></textarea><textarea id="v3" class="codebox" style="min-height:80px;font-family:var(--font-serif);" placeholder="粘贴 V3…"></textarea><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-sm" id="p1">用 V1</button><button class="btn btn-sm btn-primary" id="p2">用 V2</button><button class="btn btn-sm btn-primary" id="p3">用 V3</button></div>`, () => {
+        const use = id => { const v = $(id).value.trim(); if (v && ui.sel) { ed.value = ed.value.slice(0, ui.sel.s) + v + ed.value.slice(ui.sel.e); db.chapters[ui.ch].text = ed.value; save(); updateStats(); closeModal(); toast("✅ 已采用选中版本"); } };
+        $("p1").onclick = () => use("v1"); $("p2").onclick = () => use("v2"); $("p3").onclick = () => use("v3");
+      });
+    };
+
+    $("btn-toggle-branches").onclick = () => { $("branch-drawer").classList.toggle("hidden"); renderBranches(); };
+    $("btn-close-branches").onclick = () => { $("branch-drawer").classList.add("hidden"); renderBranches(); };
+    $("btn-lock-branch").onclick = () => { const bs = db.chapters[ui.ch].branchSet; if (!bs) return; bs.selected = ui.pickOpt || "A"; bs.custom = $("branch-custom").value.trim(); save(); $("branch-drawer").classList.add("hidden"); renderBranches(); renderLeft(); toast(`✅ 已锁定第 ${ui.ch} 章分支 ${bs.selected}`); };
+    $("btn-gen-branch").onclick = () => openPromptModal({ title: `第 ${ui.ch} 章 · 写前 3 分支推演`, desc: "发给 Gemini 推演 A/B/C 三条走向：", prompt: `# 为《${db.title}》第 ${ui.ch} 章推演 3 条差异化分支（A激进 / B暗查 / C突发危机）\n结合以下人物立场与认知盲区：\n${db.wiki.characters.map(c => `- ${c.name}（立场：${c.stance}；盲区：${c.blindspots.join("、")}）`).join("\n")}` });
+
+    ["v", "d", "a"].forEach(k => $(`sl-${k}`).oninput = e => { $(`vl-${k}`).textContent = e.target.value; });
+    $("btn-scene-close").onclick = () => { ui.scene = null; $("scene-bar").classList.add("hidden"); renderLeft(); };
+    $("btn-scene-expand").onclick = () => {
+      if (!ui.scene) return; const s = ui.scene, r = recalled(`${s.title} ${s.loc} ${s.chars.join(" ")}`);
+      openPromptModal({ title: `分场景扩写 · ${s.id} ${s.title}`, desc: "已自动按需召回本场涉及的 Wiki 立场与伤势约束：", prompt: `# 分场景扩写：第 ${ui.ch} 章 [${s.id}] ${s.title}（约 ${s.words} 字）\n地点：${s.loc} | 冲突：${s.conflict} | 揭露：${s.reveal}\n参数：画面感 ${$("sl-v").value}/5 | 对话 ${$("sl-d").value}/5 | 动作 ${$("sl-a").value}/5\n\n## 按需召回角色立场与伤势\n${r.chars.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 盲区:${c.blindspots.join(";")}`).join("\n")}` });
+    };
+
+    $("btn-compose").onclick = () => {
+      const r = recalled(ed.value), cast = (r.chars.length ? r.chars : db.wiki.characters).map(c => `- ${c.name}（立场：${c.stance}；腔调：${c.speech}；严禁说漏盲区：${c.blindspots.join("；")}）`).join("\n");
+      const ex = db.stylePack.exemplars[0] || { plain: "", styled: "" };
+      openPromptModal({ title: `第 ${ui.ch} 章写作 Prompt`, desc: "含人物立场防火墙 + 逆向对照范文 + 量化锚点：", prompt: `# 第 ${ui.ch} 章：《${db.title}》\n## 文风锚点（${db.stylePack.styleName}）\n句均 ${db.stylePack.metrics.avgSent} 字 | 段均 ${db.stylePack.metrics.avgPara} 字 | 防串戏禁词：${db.stylePack.blocked.join("、")}\n\n## 出场人物立场与信息差\n${cast}\n\n## 逆向对照范文（仅学改写增量）\n[白开水] ${ex.plain}\n[目标文风] ${ex.styled}\n\n## 当前细纲/草稿\n${ed.value || "（按已锁定分支展开）"}` });
+    };
+    $("btn-golden").onclick = () => openPromptModal({ title: "黄金三章开篇引导", desc: "前300字切冲突 + 立人设 + 亮卖点：", prompt: `# 黄金三章引导（《${db.title}》）\n- 金手指：${db.outline.goldenFinger}\n- 爽点循环：${db.outline.dopamineLoop}\n- 要求：手机短段排版，章尾留强钩子！` });
+    $("btn-hooks").onclick = () => openPromptModal({ title: "章末 3 版断章钩子", desc: "A危机爆发 / B信息反转 / C爽点蓄满：", prompt: `# 为下方结尾生成 3 版高留存断章钩子\n\n${ed.value.slice(-800)}` });
+    $("btn-snap").onclick = () => { const s = db.chapters[ui.ch].snapshots; s.push({ id: `snap_00${s.length + 1}`, time: new Date().toLocaleTimeString(), note: "手动快照", words: cjk(ed.value), text: ed.value }); save(); toast("✅ 已保存章节快照"); };
+    $("btn-diff").onclick = () => { db.chapters[ui.ch].text = ed.value; save(); openPromptModal({ title: `第 ${ui.ch} 章动态状态变更提取`, desc: "发给 Gemini 抽取伤势/境界/道具消耗/关系变更：", prompt: `# 第 ${ui.ch} 章动态状态变更提取\n以 JSON 输出本章发生的角色伤势、境界、道具损耗、位置移动与新事实：\n\n${ed.value}` }); };
+    $("btn-quick-check").onclick = doCheck;
+
+    $("btn-style-gems").onclick = () => openModal("文风圣经 & Gemini Gems 知识库导出", `
+      <div class="card"><strong>📦 一键下载 Gemini Gems 知识库文件（上传至 Gem 管理器即可）</strong>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+          <button class="btn btn-sm btn-primary" id="dg0">⬇️ 00_GEM_INSTRUCTIONS.md</button>
+          <button class="btn btn-sm" id="dg1">⬇️ 01_style_bible.md</button>
+          <button class="btn btn-sm" id="dg2">⬇️ 02_few_shot_pairs.md</button>
+          <button class="btn btn-sm" id="dg3">⬇️ 03_anti_bleed_guard.md</button>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;"><strong style="font-size:12.5px;">00_GEM_INSTRUCTIONS.md</strong><button class="btn btn-sm btn-primary" id="cg0">复制指令</button></div>
+      <textarea readonly class="codebox" style="min-height:120px;">${esc(db.stylePack.gemInst)}</textarea>
+      <strong style="font-size:12.5px;">01_style_bible.md</strong>
+      <textarea readonly class="codebox" style="min-height:170px;">${esc(db.stylePack.bible)}</textarea>
+    `, () => {
+      $("cg0").onclick = () => copy(db.stylePack.gemInst, "✅ Gem 指令已复制");
+      $("dg0").onclick = () => dlFile("00_GEM_INSTRUCTIONS.md", db.stylePack.gemInst);
+      $("dg1").onclick = () => dlFile("01_style_bible.md", db.stylePack.bible);
+      $("dg2").onclick = () => dlFile("02_few_shot_pairs.md", (db.stylePack.exemplars || []).map(e => `## ${e.id}\n### 白开水\n${e.plain}\n### 原著成品\n${e.styled}\n### 技法\n${e.notes}`).join("\n\n---\n\n"));
+      $("dg3").onclick = () => dlFile("03_anti_bleed_guard.md", `# 防串戏禁词\n${(db.stylePack.blocked || []).join("、")}\n\n# 去AI味红线\n严禁闪过一丝不易察觉、空气仿佛凝固、嘴角微微上扬、命运的齿轮开始转动、深吸一口气、五味杂陈。`);
+    });
+
+    $("btn-handoff-audit").onclick = () => openModal("防吃书中心：换对话交接 & 每 4 章资深编辑审校", `
+      <div class="card"><strong>🔄 1. 生成「新对话防吃书交接包」（每 4 章换新对话）</strong><div class="kv">打包全员最新立场、伤势、道具、伏笔与上章末尾，粘贴进全新 Gemini 对话即可无缝接力。</div><button class="btn btn-sm btn-primary" id="do-ho" style="margin-top:8px;">生成交接包</button></div>
+      <div class="card"><strong>🔍 2. 每 4 章资深主编严苛审校 Prompt</strong><div class="kv">新开干净对话把连续章节交给“资深主编”挑出逻辑矛盾、信息差穿帮与人物 OOC。</div><button class="btn btn-sm btn-primary" id="do-au" style="margin-top:8px;">生成主编审校 Prompt</button></div>
+    `, () => {
+      $("do-ho").onclick = () => openPromptModal({ title: "新对话防吃书交接包", desc: "新开干净 Gemini 对话作为首条消息发送：", prompt: `# 新对话防吃书交接包：《${db.title}》\n## 全员立场、伤势与盲区\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 立场:${c.stance} | 盲区:${c.blindspots.join(";")}`).join("\n")}\n## 道具状态\n${db.wiki.items.map(i => `- ${i.name}:${i.status}x${i.qty}`).join("\n")}\n## 上一章末尾衔接\n${ed.value.slice(-500)}` });
+      $("do-au").onclick = () => openPromptModal({ title: "每 4 章资深主编审校 Prompt", desc: "新开干净对话发给 Gemini 查吃书矛盾：", prompt: `# 资深主编严苛审校：《${db.title}》\n对照以下角色伤势/立场/盲区挑出矛盾与 OOC：\n${db.wiki.characters.map(c => `- ${c.name}[${c.status} ${c.injuries.join("/")}] 盲区:${c.blindspots.join(";")}`).join("\n")}\n\n## 待审正文\n${Object.values(db.chapters).filter(c => c.text.trim()).map(c => `### ${c.title}\n${c.text}`).join("\n\n")}` });
+    });
+
+    $("btn-snapshots").onclick = () => {
+      const snaps = db.chapters[ui.ch].snapshots || [];
+      openModal(`第 ${ui.ch} 章快照回滚`, snaps.length ? snaps.slice().reverse().map(s => `<div class="card"><div class="card-head"><strong>${s.id} · ${esc(s.note)}</strong><span class="tag">${s.words}字</span></div><div class="kv">${esc(s.time)}</div><button class="btn btn-sm" data-rb="${s.id}" style="margin-top:6px;">↺ 回滚到此版本</button></div>`).join("") : `<div class="card">暂无快照。</div>`, b => {
+        b.querySelectorAll("[data-rb]").forEach(btn => btn.onclick = () => { const t = snaps.find(x => x.id === btn.dataset.rb); if (t) { ed.value = t.text; db.chapters[ui.ch].text = t.text; save(); updateStats(); closeModal(); toast(`✅ 已回滚至 ${t.id}`); } });
+      });
+    };
+
+    $("btn-publish-export").onclick = () => {
+      const ps = ed.value.split(/\r?\n/).map(l => l.replace(/^\s*#{1,6}\s*/, "").replace(/^\s*>\s*/, "").replace(/(\*\*|__|\*|~~|`)/g, "").trim()).filter(Boolean);
+      const out = ps.map(p => `\u3000\u3000${p}`).join("\n\n") + "\n";
+      openModal("网文平台发布友好导出", `<div class="card">共 ${ps.length} 段 · 纯汉字 ${cjk(out)} 字</div><div style="display:flex;gap:8px;justify-content:flex-end;"><button class="btn btn-sm btn-primary" id="pcp">一键复制</button><button class="btn btn-sm" id="pdl">下载 .txt</button></div><textarea readonly class="codebox" style="min-height:300px;font-family:var(--font-serif);font-size:14px;">${esc(out)}</textarea>`, () => {
+        $("pcp").onclick = () => copy(out, "✅ 发布正文已复制"); $("pdl").onclick = () => dlFile(`ch_${ui.ch}_publish.txt`, out);
+      });
+    };
+
+    renderHeader(); selectCh(1);
+  </script>
+</body>
+</html>

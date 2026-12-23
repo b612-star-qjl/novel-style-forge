@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StyleForge Studio — 可视化长篇网文人机共创工作台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23A93F2B'/%3E%3Ctext x='16' y='22' text-anchor='middle' font-size='18' fill='white' font-family='serif'%3E%E5%A2%A8%3C/text%3E%3C/svg%3E" />
+  <meta name="description" content="类 Scrivener 离线网文写作与文风控制工作台：结构化 Wiki 卡片防吃书、三层大纲树、写前故事分支挑选、划词快捷指令、每四章编辑审校与一键发布导出。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif+SC:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Top Studio Header -->
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="brand-mark">
+        <div class="seal-stamp" aria-hidden="true">墨</div>
+        <h1 class="book-title-h1" id="book-title">StyleForge Studio</h1>
+      </div>
+      <span class="style-pill" id="active-style-pill">载入文风资产…</span>
+      <button class="alert-pill hidden" id="btn-top-alert" type="button" title="点击查看待办防吃书提醒"></button>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn" id="btn-style-gems" type="button">文风圣经 &amp; Gems</button>
+      <button class="btn" id="btn-handoff-audit" type="button">换对话交接 / 4章审校</button>
+      <button class="btn" id="btn-snapshots" type="button">快照回滚</button>
+      <button class="btn btn-primary" id="btn-publish-export" type="button">发布友好导出</button>
+      <button class="btn btn-ghost" id="btn-theme-toggle" type="button" title="切换护眼夜间墨纸模式">夜色</button>
+    </div>
+  </header>
+
+  <!-- 3-Pane Scrivener Studio -->
+  <main class="studio-shell">
+    <!-- LEFT PANE: 3-Tier Outline Tree, Foreshadowing Board, Dual-Track Timeline, Naming Toolbox -->
+    <aside class="pane pane-left" aria-label="大纲与规划边栏">
+      <nav class="seg-tabs" role="tablist">
+        <button class="seg-tab active" id="tab-outline" data-left-tab="outline" role="tab" type="button">大纲树</button>
+        <button class="seg-tab" id="tab-hooks" data-left-tab="hooks" role="tab" type="button">伏笔板</button>
+        <button class="seg-tab" id="tab-timeline" data-left-tab="timeline" role="tab" type="button">时间轴</button>
+        <button class="seg-tab" id="tab-toolbox" data-left-tab="toolbox" role="tab" type="button">起名箱</button>
+      </nav>
+      <div class="pane-scroll" id="left-pane-body"></div>
+    </aside>
+
+    <!-- CENTER PANE: Branch Picker + Scene Expander + Paper Manuscript Editor -->
+    <section class="pane pane-center" aria-label="正文写作编辑器">
+      <!-- Branch Status Ribbon -->
+      <div class="branch-ribbon" id="branch-ribbon">
+        <div class="branch-ribbon-info" id="branch-ribbon-text">
+          正在加载本章分支状态…
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button class="btn btn-sm" id="btn-toggle-branches" type="button">展开分支挑选</button>
+          <button class="btn btn-sm btn-ghost" id="btn-prepare-branches" type="button">生成3分支Prompt</button>
+        </div>
+      </div>
+
+      <!-- Interactive 3-Card Story Branch Picker Drawer -->
+      <div class="branch-drawer hidden" id="branch-drawer">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
+          <strong style="font-family:var(--font-serif);font-size:14.5px;" id="branch-drawer-title">写前故事分支挑选（拍板后再开写）</strong>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm" id="btn-import-branches" type="button">导入 Gemini 分支 JSON</button>
+            <button class="btn btn-sm btn-ghost" id="btn-close-branches" type="button">收起</button>
+          </div>
+        </div>
+        <div class="branch-grid" id="branch-grid"></div>
+        <div class="branch-confirm-bar">
+          <input type="text" id="branch-custom-input" placeholder="可选：追加你的个人微调或混合走向（例如：保留B的暗查路线，但让反派提前露面）" />
+          <button class="btn btn-primary" id="btn-lock-branch" type="button">拍板锁定本章走向</button>
+        </div>
+      </div>
+
+      <!-- Scene-by-Scene Controllable Expander Bar -->
+      <div class="scene-expander hidden" id="scene-expander">
+        <div>
+          <strong id="selected-scene-label" style="font-size:13px;">场景细纲</strong>
+          <div id="selected-scene-meta" style="font-size:11.5px;color:var(--ink-secondary);margin-top:2px;"></div>
+        </div>
+        <div class="slider-group">
+          <label class="slider-item">画面感 <input id="slider-visual" type="range" min="1" max="5" value="4" /><span id="val-visual">4</span></label>
+          <label class="slider-item">对话 <input id="slider-dialogue" type="range" min="1" max="5" value="3" /><span id="val-dialogue">3</span></label>
+          <label class="slider-item">动作 <input id="slider-action" type="range" min="1" max="5" value="4" /><span id="val-action">4</span></label>
+          <button class="btn btn-sm btn-primary" id="btn-run-scene-expand" type="button">生成本场景扩写 Prompt</button>
+          <button class="btn btn-sm btn-ghost" id="btn-close-scene-expander" type="button">✕</button>
+        </div>
+      </div>
+
+      <!-- Manuscript Action Toolbar -->
+      <div class="editor-toolbar">
+        <input class="chapter-title-input" id="chapter-title" type="text" placeholder="输入本章标题…" />
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-sm btn-primary" id="btn-compose-prompt" type="button">组装写作 Prompt</button>
+          <button class="btn btn-sm" id="btn-golden-three" type="button">黄金三章</button>
+          <button class="btn btn-sm" id="btn-cliffhangers" type="button">章末断章钩子</button>
+          <button class="btn btn-sm" id="btn-save-snap" type="button">存快照</button>
+          <button class="btn btn-sm btn-jade" id="btn-save-chapter" type="button">保存并提取状态变更</button>
+        </div>
+      </div>
+
+      <!-- Active Cast Stance Indicator Strip -->
+      <div class="cast-strip" id="cast-strip">
+        <span>本章立场出场角色：</span>
+      </div>
+
+      <!-- Paper Writing Sheet -->
+      <div class="sheet-wrap">
+        <div class="paper-sheet">
+          <textarea
+            id="manuscript-editor"
+            class="manuscript-editor"
+            spellcheck="false"
+            placeholder="在此撰写或粘贴 Gemini 生成的正文…&#10;&#10;💡 提示：用鼠标划选任意一段文字，立即呼出「扩写注水 / 去 AI 味 / 情绪放大 / 3版对比」网文快捷浮窗！"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Bottom Live Telemetry Statusbar -->
+      <footer class="editor-statusbar">
+        <div class="status-metrics">
+          <span id="stat-words">纯汉字：0</span>
+          <span id="stat-para">段均：0 字</span>
+          <span id="stat-dialogue">对话占比：0%</span>
+          <span id="stat-save">就绪</span>
+        </div>
+        <button class="btn btn-sm" id="btn-quick-check" type="button">交稿前全项体检 →</button>
+      </footer>
+    </section>
+
+    <!-- RIGHT PANE: Structured Wiki Cards + Pending State Confirmation + Quality/Compliance Gate -->
+    <aside class="pane pane-right" aria-label="Wiki 设定与质检侧栏">
+      <nav class="seg-tabs" role="tablist">
+        <button class="seg-tab active" id="rtab-wiki" data-right-tab="wiki" role="tab" type="button">Wiki 卡片</button>
+        <button class="seg-tab" id="rtab-pending" data-right-tab="pending" role="tab" type="button">
+          待确认 <span class="badge-count hidden" id="pending-badge">0</span>
+        </button>
+        <button class="seg-tab" id="rtab-check" data-right-tab="check" role="tab" type="button">质检体检</button>
+      </nav>
+      <div class="pane-scroll" id="right-pane-body"></div>
+    </aside>
+  </main>
+
+  <!-- Floating Selection Shortcut Popover (划词快捷工具栏) -->
+  <div class="selection-popover hidden" id="selection-popover" role="toolbar" aria-label="划词快捷改写指令">
+    <button class="pop-btn" id="pop-expand" type="button">✨ 扩写注水</button>
+    <button class="pop-btn" id="pop-deai" type="button">🧹 去 AI 味</button>
+    <span class="pop-divider"></span>
+    <select class="pop-select" id="pop-emotion" aria-label="情绪放大方向">
+      <option value="arrogant">更嚣张</option>
+      <option value="oppressive">更压抑</option>
+      <option value="funny">更搞笑</option>
+      <option value="hype" selected>更燃</option>
+    </select>
+    <button class="pop-btn" id="pop-amplify" type="button">🔥 情绪放大</button>
+    <span class="pop-divider"></span>
+    <button class="pop-btn" id="pop-variants" type="button">🔀 3版对比</button>
+  </div>
+
+  <!-- Slide-Over Universal Prompt / Import / Export Drawer -->
+  <div class="modal-backdrop hidden" id="studio-modal">
+    <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">提示词与交互工作区</h2>
+        <button class="btn btn-sm btn-ghost" id="btn-close-modal" type="button">关闭 ✕</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
